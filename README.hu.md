@@ -1,4 +1,4 @@
-# IonoProp 0.9.1 – ionoszféra-térkép, sávjavaslat, ellenőrzés valódi vételekkel
+# IonoProp 1.0 – ionoszféra-térkép, sávjavaslat, ellenőrzés valódi vételekkel
 
 *English: [README.md](README.md)*
 
@@ -6,13 +6,6 @@ Ionoszféra-állapot és sávjavaslat rádióamatőröknek. A program letölti a
 aktuális ionoszonda- és napadatokat, kiszámolja a rétegek állapotát a QTH
 fölött, majd 15 célterületre (és a `-T` kapcsolóval megadottakra) sávonként
 megmondja, hol érdemes rádiózni.
-
-![IonoProp](img/asztali.jpg)
-
-**Letöltés:** [Releases](https://github.com/hg0mv/ionoprop/releases) ·
-**Weboldal:** https://hg0mv.github.io/ionoprop/ ·
-**Leírás:** [Wiki](https://github.com/hg0mv/ionoprop/wiki) ·
-**Támogatás:** [Ko-fi](https://ko-fi.com/hg0mv)
 
 ## Mit tölt le
 
@@ -83,7 +76,7 @@ Linuxon fordítható Windowsra (keresztfordítás), MinGW-w64-gyel:
 ```
 sudo apt install mingw-w64 zip
 make windows     # win/IonoProp.exe és win/ionoprop-cli.exe
-make win-zip     # win/IonoProp-0.9.1-windows.zip (a két program + OLVASSEL.txt + README.txt)
+make win-zip     # win/IonoProp-1.0-windows.zip (a két program + OLVASSEL.txt + README.txt)
 ```
 
 Mindkét `.exe` egyetlen fájl, külön DLL és telepítés nem kell hozzájuk
@@ -140,6 +133,22 @@ működik, ilyenkor az az egy futás azzal a lokátorral megy (nem menti el).
   meghaladhatja, ezért ugyanaz az út FT8-cal még nyitott lehet, SSB-vel már
   nem. A választást a program megjegyzi. Az ellenőrzés (PSK Reporter-statisztika)
   mindig az SSB-határokkal számol, hogy összevethető maradjon.
+- **Teljesítmény és antenna:** a fejlécben a „100 W” és a „dipól” gombra
+  kattintva (vagy `w` / `o`; Shift-tel, illetve jobb kattintással visszafelé).
+  Teljesítmény: 5, 10, 25, 50, 100, 200, 500, 1000 W. Antenna: rövid / beltéri
+  (kb. −10 dB), vertikál / end-fed (−3 dB), dipól (0), kis yagi 2-3 elemes
+  (+5 dB), nagy yagi 4+ elemes (+9 dB). A 100 W-os dipólhoz képesti többlet
+  ugyanúgy tolja el az elnyelési határokat, mint az üzemmód (és egy kicsit a
+  MUF fölötti szórásos sávot is), így QRP-vel kevesebb, nagy állomással több
+  sáv nyitott. A határok ésszerű keretek közt maradnak, QRP-vel is van nyitott
+  sáv. A program megjegyzi. Az ellenőrzés (PSK Reporter-statisztika) ezt nem
+  veszi figyelembe, mert más állomások vételeit értékeli.
+- **Valódi vételek szűrése:** `d` (Shift-tel visszafelé), vagy kattintás a
+  fejlécben a „PSK: …” feliratra. Csak a megadott jelerősség fölötti vételek
+  számítanak: mind, ≥ −20, −15, −10, −5 vagy 0 dB. A −10 dB nagyjából az, ami
+  SSB-vel is hallható lenne. A szűrő a térkép pontjaira és Es-felhőire, a
+  táblázat pöttyeire, az „Es most” sorra és az Es-riasztásra is érvényes. A
+  program megjegyzi.
 - **Saját célterületek:** `t` (vagy `+`): lokátor (`PM95`), hívójel
   (`JA1ABC`, `EA8/HA5X`) vagy prefix (`VK6`, `ZS`). Kb. 200 prefixet ismer,
   az USA-ban a hívókörzet számjegyét is (W6 = Kalifornia). A térképen
@@ -160,7 +169,9 @@ működik, ilyenkor az az egy futás azzal a lokátorral megy (nem menti el).
   A MUF-színskála 50 MHz-ig tart (35 MHz fölött lila, 50 MHz-nél fehér), így
   a magas, low-VHF F2 MUF-ok is látszanak a térképen.
 - **Térkép:** MUF(3000) vagy foF2 színtérkép, vagy sávonként „hová jut el a
-  jelem” (zöld jó, sárga közepes, narancs gyenge). Éjszakai árnyék, a Nap
+  jelem” többszínű, folytonos skálával: türkiz kiváló, zöld jó, sárga
+  közepes, narancs gyenge, piros a nyitás határán (2 fokos rácson, sima
+  átmenetekkel; a táblázat fokozataival mindig egyezik). Éjszakai árnyék, a Nap
   helye, az ionoszondák (színük a mért MUF), a QTH (piros) és a kijelölt cél
   útvonala az ugrási pontokkal.
 - **Jobb oldalt:** napaktivitás, rétegek a QTH fölött, javaslat (közeli /
@@ -209,6 +220,8 @@ működik, ilyenkor az az egy futás azzal a lokátorral megy (nem menti el).
 | 1 … 9, 0, -, = | sávlefedettség: 160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 8, 6 m |
 | c | 11 m (CB) |
 | u, vagy kattintás az üzemmódra | üzemmód: SSB → CW → FT8 |
+| w / W, vagy kattintás a „100 W” gombra | teljesítmény fel / le |
+| o / O, vagy kattintás az antennára | antenna: rövid → vertikál → dipól → kis yagi → nagy yagi |
 | t vagy + | új célterület (lokátor, hívójel, prefix) |
 | s | a térképen kijelölt pont mentése célterületként |
 | Delete | a kijelölt saját célterület törlése |
@@ -217,6 +230,7 @@ működik, ilyenkor az az egy futás azzal a lokátorral megy (nem menti el).
 | jobb kattintás egy sávra | a rádió arra a sávra áll |
 | L, vagy kattintás a „QTH” feliratra | saját lokátor beírása |
 | p | valódi vételek (spotok, Es-felhők) ki/be |
+| d / D, vagy kattintás a „PSK: …” feliratra | valódi vételek szűrése: mind → ≥ −20 → −15 → −10 → −5 → 0 dB |
 | a, vagy kattintás a „Riasztás” feliratra | riasztás sávnyitáskor ki/be |
 | n, vagy kattintás a HU / EN gombra | nyelv: magyar / angol |
 | r | adatok frissítése most |
@@ -237,6 +251,7 @@ működik, ilyenkor az az egy futás azzal a lokátorral megy (nem menti el).
 ./ionoprop -n 12 -a 3      # 12 állomás, max. 3 órás mérések
 ./ionoprop -T FN20 -T VK6  # további célterületek: lokátor, hívójel vagy prefix
 ./ionoprop -u FT8          # üzemmód (SSB, CW, FT8)
+./ionoprop -p 10 -A vertical  # 10 W, vertikál (csak erre a futásra)
 ./ionoprop -F list         # célterületek listája
 ./ionoprop -F 2            # 24 órás előrejelzés a 2. célra (vagy -F FN20)
 ./ionoprop -s              # csak az adatok, sávjavaslat nélkül
@@ -246,6 +261,8 @@ működik, ilyenkor az az egy futás azzal a lokátorral megy (nem menti el).
 ```
 
 Kapcsolók: `-l` lokátor, `-n` állomások száma, `-a` max. kor órában,
+`-p` teljesítmény (W), `-A` antenna (`short`, `vertical`, `dipole`,
+`yagi3`, `yagi5`; alap: a grafikus programban beállított),
 `-c` minimális megbízhatóság (0–100, alap 25; a kézzel kiértékelt mérés mindig látszik).
 
 ## Ellenőrzés valódi vételekkel (PSK Reporter)
@@ -356,6 +373,10 @@ Natural Earth térképadatok (közkincs).
 
 ## Változások
 
+- **1.0:** teljesítmény és antenna beállítása (a sávjavaslat ehhez igazodik),
+  valódi vételek szűrése jelerősség szerint,
+  simább, többszínű sávtérkép (2 fokos rács, folytonos átmenetek, türkiz
+  „kiváló” fokozat, színsávos jelmagyarázat)
 - **0.9.1:** meteorraj-naptár (riasztással), magyarázatok az értékekhez,
   km / mérföld, kíméletesebb letöltés a KC2G-ről (kézi frissítésnél is
   legalább 5 perc, hiba után egyre hosszabb szünet)

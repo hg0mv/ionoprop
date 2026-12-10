@@ -210,7 +210,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wr
   <div class="wrap">
     <a class="brand" href="#start">
       <img src="img/ikon.png" alt="" width="34" height="34">
-      <b>IonoProp</b><small>0.9.1</small>
+      <b>IonoProp</b><small>1.0</small>
     </a>
     <nav class="links" aria-label="Menü">
       <a href="#funkciok"><span class="hu">Funkciók</span><span class="en">Features</span></a>
@@ -314,6 +314,16 @@ footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wr
           <p><span class="hu">Gépen jobb kattintás egy sávra, és a rádió átáll a sávra, a választott üzemmód szokásos frekvenciájára. Adásba nem kapcsol.</span><span class="en">On the desktop, right-click a band and the radio tunes there, to the usual frequency of the chosen mode. It never keys the transmitter.</span></p>
         </div>
         <div class="feat new">
+          <div class="tag"><span class="hu">újdonság az 1.0-ban</span><span class="en">new in 1.0</span></div>
+          <h3><span class="hu">A te állomásodra szabva</span><span class="en">Tailored to your station</span></h3>
+          <p><span class="hu">Megadhatod a teljesítményt (5–1000 W) és az antennát (rövid, vertikál, dipól, kis vagy nagy yagi). A javaslat ehhez igazodik: QRP-vel óvatosabb, yagival bátrabb.</span><span class="en">Set your power (5–1000 W) and antenna (short, vertical, dipole, small or large yagi). The advice follows it: more careful with QRP, bolder with a yagi.</span></p>
+        </div>
+        <div class="feat new">
+          <div class="tag"><span class="hu">újdonság az 1.0-ban</span><span class="en">new in 1.0</span></div>
+          <h3><span class="hu">Simább, színesebb sávtérkép</span><span class="en">Smoother, more colourful band map</span></h3>
+          <p><span class="hu">A sávtérkép simított, és több színnel mutatja a nyitást (pirostól türkizig), színsávos jelmagyarázattal. A valódi vételek jelerősség szerint szűrhetők (D billentyű).</span><span class="en">The band map is smoothed and shows openings in more colours (red to turquoise) with a colour-bar legend. Real spots can be filtered by signal strength (D key).</span></p>
+        </div>
+        <div class="feat new">
           <div class="tag"><span class="hu">újdonság a 0.9.1-ben</span><span class="en">new in 0.9.1</span></div>
           <h3><span class="hu">Meteorraj-naptár</span><span class="en">Meteor shower calendar</span></h3>
           <p><span class="hu">Az aktív vagy a következő raj, a csúcs órára pontosan, a ZHR, és mely UTC-órákban jó a meteorszórás 6 és 2 m-en a QTH-ról. A csúcs körül riasztás is jön.</span><span class="en">The active or next shower, its peak to the hour, the ZHR, and the UTC hours when meteor scatter on 6 and 2 m works from your QTH. With an alert around the peak.</span></p>
@@ -389,14 +399,14 @@ footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wr
     <div class="wrap">
       <div class="eyebrow"><span class="hu">Letöltés</span><span class="en">Download</span></div>
       <h2><span class="hu">Ingyenes, telepítés nélkül is fut</span><span class="en">Free, runs without installing</span></h2>
-      <p class="intro"><span class="hu">Jelenlegi változat: 0.9.1 (Windows, Linux és Android). Nincs regisztráció, nincs reklám, a lokátorod a gépeden marad.</span><span class="en">Current version: 0.9.1 (Windows, Linux and Android). No registration, no ads, your locator stays on your device.</span> <a href="https://github.com/hg0mv/ionoprop/releases"><span class="hu">Korábbi változatok</span><span class="en">Earlier versions</span></a></p>
+      <p class="intro"><span class="hu">Jelenlegi változat: 1.0 (Windows, Linux és Android). Nincs regisztráció, nincs reklám, a lokátorod a gépeden marad.</span><span class="en">Current version: 1.0 (Windows, Linux and Android). No registration, no ads, your locator stays on your device.</span> <a href="https://github.com/hg0mv/ionoprop/releases"><span class="hu">Korábbi változatok</span><span class="en">Earlier versions</span></a></p>
 
       <div class="dl">
         <div class="dl-card">
           <div class="sys">Windows 10 / 11 · 64 bit</div>
           <h3>Windows</h3>
           <p><span class="hu">Zip-fájl: kicsomagolod, és elindítod az IonoProp.exe-t. Telepíteni nem kell. Ha a SmartScreen figyelmeztet: „További információ” → „Futtatás mindenképp”.</span><span class="en">A zip file: unpack it and start IonoProp.exe. No installation. If SmartScreen warns: “More info” → “Run anyway”.</span></p>
-          <a class="btn primary" href="https://github.com/hg0mv/ionoprop/releases/download/v0.9.1/IonoProp-0.9.1-windows.zip" target="_blank" rel="noopener"><span class="hu">Letöltés (zip)</span><span class="en">Download (zip)</span></a>
+          <a class="btn primary" href="https://github.com/hg0mv/ionoprop/releases/download/v1.0/IonoProp-1.0-windows.zip" target="_blank" rel="noopener"><span class="hu">Letöltés (zip)</span><span class="en">Download (zip)</span></a>
         </div>
         <div class="dl-card">
           <div class="sys">Ubuntu / Debian / Raspberry Pi OS · X11</div>
@@ -407,7 +417,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wr
   libfreetype-dev libmosquitto-dev
 make &amp;&amp; ./ionoprop-gui</pre>
           <p><span class="hu">Raspberry Pi shack-kijelzőnek: <code>make autostart</code>, és bejelentkezéskor teljes képernyőn indul.</span><span class="en">For a Raspberry Pi shack display: <code>make autostart</code>, and it starts full screen on login.</span></p>
-          <a class="btn" href="https://github.com/hg0mv/ionoprop/releases/download/v0.9.1/IonoProp-0.9.1-linux.zip" target="_blank" rel="noopener"><span class="hu">Forrás letöltése</span><span class="en">Download source</span></a>
+          <a class="btn" href="https://github.com/hg0mv/ionoprop/releases/download/v1.0/IonoProp-1.0-linux.zip" target="_blank" rel="noopener"><span class="hu">Forrás letöltése</span><span class="en">Download source</span></a>
         </div>
         <div class="dl-card play" id="android">
           <div class="badge"><span class="hu">Google Play · zártkörű teszt</span><span class="en">Google Play · closed test</span></div>
@@ -428,7 +438,7 @@ make &amp;&amp; ./ionoprop-gui</pre>
             </ol>
           </div>
           <div class="btns">
-            <a class="btn primary" href="https://github.com/hg0mv/ionoprop/releases/download/v0.9.1/ionoprop-0.9.1.apk" target="_blank" rel="noopener"><span class="hu">APK letöltése</span><span class="en">Download APK</span></a>
+            <a class="btn primary" href="https://github.com/hg0mv/ionoprop/releases/download/v1.0/ionoprop-1.0.apk" target="_blank" rel="noopener"><span class="hu">APK letöltése</span><span class="en">Download APK</span></a>
             <a class="btn" href="https://play.google.com/apps/testing/hu.ionoprop.app" target="_blank" rel="noopener"><span class="hu">Jelentkezem tesztelőnek</span><span class="en">Become a tester</span></a>
           </div>
         </div>
@@ -453,6 +463,19 @@ make &amp;&amp; ./ionoprop-gui</pre>
       <div class="eyebrow"><span class="hu">Változások</span><span class="en">Changes</span></div>
       <h2><span class="hu">Mi történt eddig</span><span class="en">Release history</span></h2>
       <div class="log">
+        <div class="rel">
+          <div class="v">1.0<span class="d">2026-12</span></div>
+          <ul class="hu">
+            <li>Teljesítmény (5–1000 W) és antenna beállítása (W és O billentyű, Androidon „Állomás” sor, parancssorban -p és -A)</li>
+            <li>Valódi vételek szűrése jelerősség szerint (mind, ≥ −20 … 0 dB, D billentyű)</li>
+            <li>Simított, többszínű sávtérkép színsávos jelmagyarázattal</li>
+          </ul>
+          <ul class="en">
+            <li>Power (5–1000 W) and antenna settings (W and O keys, “Station” row on Android, -p and -A on the command line)</li>
+            <li>Real spots filtered by signal strength (all, ≥ −20 … 0 dB, D key)</li>
+            <li>Smoothed, multi-colour band map with a colour-bar legend</li>
+          </ul>
+        </div>
         <div class="rel">
           <div class="v">0.9.1<span class="d">2026-11</span></div>
           <ul class="hu">
@@ -573,7 +596,7 @@ make &amp;&amp; ./ionoprop-gui</pre>
       <div class="call">73 de HG0MV</div>
       <div>QTH KN07sp · <a href="mailto:qsl@hg0mv.hu"><span class="hu">E-mail küldése</span><span class="en">Send email</span></a> · <a href="https://ko-fi.com/hg0mv" target="_blank" rel="noopener"><span class="hu">Támogatás</span><span class="en">Support</span></a></div>
     </div>
-    <div><span class="hu">IonoProp 0.9.1 · ingyenes rádióamatőr program</span><span class="en">IonoProp 0.9.1 · free amateur radio software</span></div>
+    <div><span class="hu">IonoProp 1.0 · ingyenes rádióamatőr program</span><span class="en">IonoProp 1.0 · free amateur radio software</span></div>
   </div>
 </footer>
 

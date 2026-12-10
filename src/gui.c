@@ -45,7 +45,7 @@
 #include "alerts.h"
 #include "meteor.h"
 
-#define VERSION "0.9.1"
+#define VERSION "1.0"
 #define DEFAULT_LOCATOR "JN97mm"
 #define RELOAD_SEC (15 * 60)
 
@@ -133,6 +133,9 @@ typedef struct {
     char       edit_err[160];
     Rect       r_qth;          /* a fejlécben a "QTH: ..." felirat (kattintható) */
     Rect       r_mode;         /* a fejlécben az üzemmód (kattintható) */
+    Rect       r_power;        /* fejléc: teljesítmény (kattintásra vált) */
+    Rect       r_ant;          /* fejléc: antenna (kattintásra vált) */
+    Rect       r_psk;          /* fejléc: PSK-felirat (kattintásra: jelerősség-szűrő) */
     Rect       r_rig;          /* a fejlécben a rádió (kattintható) */
     Rect       r_lang;         /* a fejlécben a nyelv: HU / EN (kattintható) */
     int        load_n;         /* hány adatforrás jött le (az állapotsorhoz) */
@@ -289,13 +292,20 @@ static void draw_spots(App *a)
     if (a->map.mode < 0 && !any_es) return;
     cv_clip(c, a->map.x, a->map.y, a->map.w, a->map.h);
     int lx = a->map.x + 10, ly = a->map.y + a->map.h - (a->map.mode >= 0 ? 74 : 92);
-    int lw = a->map.mode >= 0 ? (any_es ? 390 : 250) : 160;
+    char lt[96], fl[24];
+    if (g_spot_min_snr == SPOT_SNR_ALL)
+        snprintf(lt, sizeof lt, "%s", TR("valódi vétel (PSK Reporter, 30 perc)", "real reception (PSK Reporter, 30 min)"));
+    else
+        snprintf(lt, sizeof lt, TR("valódi vétel (PSK Reporter, 30 perc, %s)", "real reception (PSK Reporter, 30 min, %s)"),
+                 spots_filter_label(fl, sizeof fl));
+    int esw = 16 + text_width(12, FONT_NORMAL, TR("sporadikus E", "sporadic E"));
+    int lw = (a->map.mode >= 0 ? 16 + text_width(12, FONT_NORMAL, lt) + 12 : 0) + esw + 12;
     cv_blend_rect(c, lx - 6, ly - 4, lw, 22, 0x000000, 150);
     int xx = lx;
     if (a->map.mode >= 0) {
         cv_circle(c, xx + 5, ly + 7, 4.2, 0x000000, 190);
         cv_circle(c, xx + 5, ly + 7, 3, 0xffffff, 235);
-        xx += 16 + cv_text(c, xx + 16, ly, 12, FONT_NORMAL, 0xdddddd, TR("valódi vétel (PSK Reporter, 30 perc)", "real reception (PSK Reporter, 30 min)"));
+        xx += 16 + cv_text(c, xx + 16, ly, 12, FONT_NORMAL, 0xdddddd, lt);
         xx += 12;
     }
     if (any_es || a->map.mode >= 0) {
@@ -425,7 +435,23 @@ static void draw_top(App *a)
         cv_text(c, x + 7, 11, 13, FONT_BOLD, C_ACCENT, MODE_NAMES[g_mode]);
         x += bw;
         a->r_mode = (Rect){ mx, 4, x - mx, TOP_H - 8 };
-        x += 18;
+        x += 10;
+    }
+    /* állomás: teljesítmény és antenna (kattintásra vált: W, O) */
+    {
+        char pw[16];
+        snprintf(pw, sizeof pw, "%d W", g_power_w);
+        const char *an = ant_name(g_ant, g_lang == LANG_EN, 1);
+        int bw = text_width(12, FONT_BOLD, pw) + 12;
+        cv_rect(c, x, 9, bw, 20, C_BORDER);
+        cv_text(c, x + 6, 12, 12, FONT_BOLD, C_TEXT, pw);
+        a->r_power = (Rect){ x - 2, 4, bw + 4, TOP_H - 8 };
+        x += bw + 4;
+        bw = text_width(12, FONT_BOLD, an) + 12;
+        cv_rect(c, x, 9, bw, 20, C_BORDER);
+        cv_text(c, x + 6, 12, 12, FONT_BOLD, C_TEXT, an);
+        a->r_ant = (Rect){ x - 2, 4, bw + 4, TOP_H - 8 };
+        x += bw + 18;
     }
     /* rádió */
     {
@@ -473,11 +499,17 @@ static void draw_top(App *a)
     if (a->psk) {
         int n30 = spots_recent(&a->spots, time(NULL));
         int con = pskr_connected(a->psk);
-        if (con) snprintf(s, sizeof s, TR("PSK: %d spot / 30 perc", "PSK: %d spots / 30 min"), n30);
-        else snprintf(s, sizeof s, "%s", TR("PSK: kapcsolódás...", "PSK: connecting..."));
+        char fl[24];
+        spots_filter_label(fl, sizeof fl);
+        if (!con) snprintf(s, sizeof s, "%s", TR("PSK: kapcsolódás...", "PSK: connecting..."));
+        else if (g_spot_min_snr == SPOT_SNR_ALL) snprintf(s, sizeof s, TR("PSK: %d spot / 30 perc", "PSK: %d spots / 30 min"), n30);
+        else snprintf(s, sizeof s, TR("PSK: %d spot / 30 perc, %s", "PSK: %d spots / 30 min, %s"), n30, fl);
         int w2 = text_width(12, FONT_BOLD, s);
-        if (x + w + w2 + 30 < r.w - 12)
+        a->r_psk = (Rect){ 0, 0, 0, 0 };
+        if (x + w + w2 + 30 < r.w - 12) {
             cv_text(c, xr - w2 - 24, 13, 12, FONT_BOLD, con ? C_GOOD : C_WARN, s);
+            a->r_psk = (Rect){ xr - w2 - 26, 4, w2 + 4, TOP_H - 8 };
+        }
     }
 }
 
@@ -1066,6 +1098,22 @@ static void set_op_mode(App *a, int mode)
     recompute(a);
 }
 
+/* állomás: teljesítmény / antenna léptetése (dir: +1 vagy -1, körbe) */
+static void step_power(App *a, int dir)
+{
+    int i = (power_index(g_power_w) + dir + NPOWERS) % NPOWERS;
+    station_set(STATION_POWERS[i], -1);
+    a->map.cover_valid = 0;
+    recompute(a);
+}
+
+static void step_ant(App *a, int dir)
+{
+    station_set(-1, (g_ant + dir + NANTS) % NANTS);
+    a->map.cover_valid = 0;
+    recompute(a);
+}
+
 /* billentyű szerkesztés közben. Visszatérés: 1 = újrarajzolás */
 static int edit_key(App *a, int key)
 {
@@ -1325,6 +1373,12 @@ static int on_key(App *a, int k)
     case '=': set_mode(a, B6); return 1;
     case 'c': case 'C': set_mode(a, B11); return 1;   /* 11 m (CB) */
     case 'u': case 'U': set_op_mode(a, (g_mode + 1) % NMODES); return 1;
+    case 'd': spots_filter_step(+1); return 1;
+    case 'D': spots_filter_step(-1); return 1;
+    case 'w': step_power(a, +1); return 1;
+    case 'W': step_power(a, -1); return 1;
+    case 'o': step_ant(a, +1); return 1;
+    case 'O': step_ant(a, -1); return 1;
     case 'a': case 'A': set_alerts(a, !a->alerts_on); return 1;
     case 'n': case 'N': set_lang(a, g_lang == LANG_HU ? LANG_EN : LANG_HU); return 1;
     case '?': a->show_help = !a->show_help; return 1;
@@ -1367,6 +1421,9 @@ static int on_click(App *a, int x, int y, int button)
     if (button == 4) { set_toff(a, a->toff - 1); return 1; }   /* görgő */
     if (button == 5) { set_toff(a, a->toff + 1); return 1; }
     if (button == 3) {                                         /* jobb gomb: rádió a sávra */
+        if (in_rect(&a->r_power, x, y)) { step_power(a, -1); return 1; }   /* visszafelé */
+        if (a->r_psk.w && in_rect(&a->r_psk, x, y)) { spots_filter_step(-1); return 1; }
+        if (in_rect(&a->r_ant, x, y)) { step_ant(a, -1); return 1; }
         if (in_rect(&a->r_rows, x, y) && x >= a->tbl_bx && a->row_h > 0) {
             int b = (x - a->tbl_bx) / 16;
             if (b >= 0 && b < NBANDS) { rig_tune(a, b); return 1; }
@@ -1385,6 +1442,9 @@ static int on_click(App *a, int x, int y, int button)
     if (in_rect(&a->r_alerts, x, y)) { set_alerts(a, !a->alerts_on); return 1; }
     if (in_rect(&a->r_qth, x, y)) { start_edit(a); return 1; }
     if (in_rect(&a->r_mode, x, y)) { set_op_mode(a, (g_mode + 1) % NMODES); return 1; }
+    if (in_rect(&a->r_power, x, y)) { step_power(a, +1); return 1; }
+    if (a->r_psk.w && in_rect(&a->r_psk, x, y)) { spots_filter_step(+1); return 1; }
+    if (in_rect(&a->r_ant, x, y)) { step_ant(a, +1); return 1; }
     if (in_rect(&a->r_lang, x, y)) { set_lang(a, g_lang == LANG_HU ? LANG_EN : LANG_HU); return 1; }
     if (in_rect(&a->r_rig, x, y)) { start_edit_kind(a, EDIT_RIG); return 1; }
 
@@ -1503,6 +1563,8 @@ int main(int argc, char **argv)
 
     lang_load();
     units_load();
+    station_load();
+    spots_filter_load();
     a->alerts_on = alerts_enabled();
     a->headless = outfile != NULL;
     a->n_default = predict_default_targets(a->tg, TARGETS_MAX - TARGETS_CUSTOM_MAX - 1);

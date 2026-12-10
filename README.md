@@ -1,4 +1,4 @@
-# IonoProp 0.9.1 – ionosphere map, HF band advisor, checked against real spots
+# IonoProp 1.0 – ionosphere map, HF band advisor, checked against real spots
 
 *Magyar leírás: [README.hu.md](README.hu.md)*
 
@@ -9,13 +9,6 @@ advice for 15 target areas (plus any you add), from 160 m up to 6 m.
 
 It runs on Linux (including Raspberry Pi), Windows and Android, and is
 free, with no ads and no registration.
-
-![IonoProp](img/asztali.jpg)
-
-**Download:** [Releases](https://github.com/hg0mv/ionoprop/releases) ·
-**Website:** https://hg0mv.github.io/ionoprop/ ·
-**Guide:** [Wiki](https://github.com/hg0mv/ionoprop/wiki) ·
-**Support:** [Ko-fi](https://ko-fi.com/hg0mv)
 
 ## What it downloads
 
@@ -85,7 +78,7 @@ It is cross-compiled on Linux with MinGW-w64:
 ```
 sudo apt install mingw-w64 zip
 make windows     # win/IonoProp.exe and win/ionoprop-cli.exe
-make win-zip     # win/IonoProp-0.9.1-windows.zip (both programs + OLVASSEL.txt + README.txt)
+make win-zip     # win/IonoProp-1.0-windows.zip (both programs + OLVASSEL.txt + README.txt)
 ```
 
 Each `.exe` is a single file, with no DLLs and no installer
@@ -141,6 +134,21 @@ that one run and is not saved.
   above the MUF, so the same path may still be open on FT8 when it is
   closed on SSB. The choice is saved. The PSK Reporter statistics always use
   the SSB limits so they stay comparable.
+- **Power and antenna:** click "100 W" and "dipole" in the header (or press
+  `w` / `o`; with Shift, or a right click, to go back). Power: 5, 10, 25, 50,
+  100, 200, 500, 1000 W. Antenna: short / indoor (about −10 dB), vertical /
+  end-fed (−3 dB), dipole (0), small yagi 2-3 el. (+5 dB), big yagi 4+ el.
+  (+9 dB). The difference from 100 W into a dipole shifts the absorption
+  limits just like the mode does (and slightly widens the scatter range
+  above the MUF), so fewer bands are open with QRP and more with a big
+  station. The limits stay within sensible bounds, so QRP still gets open
+  bands. The choice is saved. The PSK Reporter statistics ignore it, since
+  they evaluate other stations' spots.
+- **Real spot filter:** `d` (Shift goes back), or click "PSK: …" in the
+  header. Only spots above the chosen strength count: all, ≥ −20, −15, −10,
+  −5 or 0 dB. −10 dB is roughly what would be audible on SSB. The filter
+  applies to the map dots and Es clouds, the table marks, the "Es now" line
+  and Es alerts. The choice is saved.
 - **Your own targets:** `t` (or `+`): a locator (`PM95`), a callsign
   (`JA1ABC`, `EA8/HA5X`) or a prefix (`VK6`, `ZS`). About 250 prefixes are
   known, and for the USA the call area digit too (W6 = California). `s`
@@ -159,7 +167,9 @@ that one run and is not saved.
   transmitter; DTR and RTS are switched off when the port opens. On Linux
   your user must be in the `dialout` group.
 - **Map:** MUF(3000) or foF2 colour map, or per band "where my signal
-  reaches" (green good, yellow fair, orange poor). Night shading, the Sun,
+  reaches" with a smooth multi-colour scale: cyan excellent, green good,
+  yellow fair, orange poor, red on the edge of opening (2-degree grid with
+  smooth transitions; always consistent with the table). Night shading, the Sun,
   the ionosondes (coloured by measured MUF), your QTH (red) and the path to
   the selected target with its hop points. The MUF colour scale goes up to
   50 MHz (purple above 35 MHz, white at 50 MHz), so high low-VHF F2 MUFs
@@ -209,6 +219,9 @@ that one run and is not saved.
 | 1 … 9, 0, -, = | band coverage: 160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 8, 6 m |
 | c | 11 m (CB) |
 | u, or click the mode | mode: SSB → CW → FT8 |
+| w / W, or click "100 W" | power up / down |
+| o / O, or click the antenna | antenna: short → vertical → dipole → small yagi → big yagi |
+| d / D, or click "PSK: …" | real spot filter: all → ≥ −20 → −15 → −10 → −5 → 0 dB |
 | t or + | new target (locator, callsign, prefix) |
 | s | save the point selected on the map as a target |
 | Delete | delete the selected own target |
@@ -239,6 +252,7 @@ The command-line program prints in Hungarian.
 ./ionoprop -n 12 -a 3      # 12 stations, measurements at most 3 hours old
 ./ionoprop -T FN20 -T VK6  # extra targets: locator, callsign or prefix
 ./ionoprop -u FT8          # mode (SSB, CW, FT8)
+./ionoprop -p 10 -A vertical  # 10 W, vertical (this run only)
 ./ionoprop -F list         # list of targets
 ./ionoprop -F 2            # 24-hour forecast for target 2 (or -F FN20)
 ./ionoprop -s              # data only, no band advice
@@ -248,6 +262,8 @@ The command-line program prints in Hungarian.
 ```
 
 Options: `-l` locator, `-n` number of stations, `-a` maximum age in hours,
+`-p` power (W), `-A` antenna (`short`, `vertical`, `dipole`, `yagi3`,
+`yagi5`; default: as set in the graphical program),
 `-c` minimum confidence (0–100, default 25; manually scaled measurements
 are always shown).
 
@@ -349,6 +365,10 @@ PSK Reporter check (see above).
 
 ## Changes
 
+- **1.0:** power and antenna settings (band advice adapts to them), real spot
+  filter by signal strength, smoother
+  multi-colour band map (2-degree grid, smooth transitions, cyan
+  "excellent" level, colour-bar legend)
 - **0.9.1:** meteor shower calendar (with alerts), explanations of the
   values, km / miles, gentler downloads from KC2G (at least 5 minutes even on
   manual refresh, growing pauses after errors)

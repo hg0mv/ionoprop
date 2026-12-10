@@ -83,16 +83,17 @@ void map_compute(MapView *mv, const IonoModel *m, const PropData *d,
     mv->layer_t = m->t;
 
     if (!with_coverage) return;
-    for (int j = 0; j < GRID_NY; j++)
-        for (int i = 0; i < GRID_NX; i++) {
+    for (int j = 0; j < COV_NY; j++)
+        for (int i = 0; i < COV_NX; i++) {
             Target t;
             PathResult r;
             memset(&t, 0, sizeof t);
-            cell_center(i, j, &t.lat, &t.lon);
+            t.lon = -180.0 + (i + 0.5) * COV_STEP;
+            t.lat = MAP_LAT_TOP - (j + 0.5) * COV_STEP;
             /* a saját környék (300 km-en belül) NVIS útként */
             t.nvis = distance_km(qlat, qlon, t.lat, t.lon) < 300.0;
             predict_path(m, d, qlat, qlon, &t, &r);
-            for (int b = 0; b < NBANDS; b++) mv->grade[j][i][b] = (uint8_t)r.grade[b];
+            for (int b = 0; b < NBANDS; b++) mv->qual[j][i][b] = (uint8_t)lround(r.qual[b] * COV_QSCALE);
         }
     mv->cover_t = m->t;
     mv->cover_valid = 1;
@@ -113,6 +114,57 @@ static double grid_sample(const float g[GRID_NY][GRID_NX], double lat, double lo
     double a = g[y0][x0] * (1 - tx) + g[y0][x1] * tx;
     double b = g[y1][x0] * (1 - tx) + g[y1][x1] * tx;
     return a * (1 - ty) + b * ty;
+}
+
+/* a lefedettség (0..3) folytonosan: az aktív sáv rácsát enyhén elmossuk
+ * (1-2-1 súlyokkal), és a pontok között bilineárisan interpolálunk, így a
+ * kockák helyett sima átmenet látszik (jó -> közepes -> gyenge -> zárva) */
+static float cov_f[COV_NY][COV_NX];
+
+static void cover_smooth(const MapView *mv, int b)
+{
+    static float tmp[COV_NY][COV_NX];
+    for (int j = 0; j < COV_NY; j++)
+        for (int i = 0; i < COV_NX; i++) {
+            int il = (i + COV_NX - 1) % COV_NX, ir = (i + 1) % COV_NX;
+            tmp[j][i] = 0.25f * (mv->qual[j][il][b] + 2.0f * mv->qual[j][i][b] + mv->qual[j][ir][b]) / (float)COV_QSCALE;
+        }
+    for (int j = 0; j < COV_NY; j++) {
+        int ju = j > 0 ? j - 1 : j, jd = j < COV_NY - 1 ? j + 1 : j;
+        for (int i = 0; i < COV_NX; i++)
+            cov_f[j][i] = 0.25f * tmp[ju][i] + 0.5f * tmp[j][i] + 0.25f * tmp[jd][i];
+    }
+}
+
+static double cover_sample(double lat, double lon)
+{
+    double fx = (lon + 180.0) / COV_STEP - 0.5;
+    double fy = (MAP_LAT_TOP - lat) / COV_STEP - 0.5;
+    if (fy < 0) fy = 0;
+    if (fy > COV_NY - 1) fy = COV_NY - 1;
+    int x0 = (int)floor(fx), y0 = (int)floor(fy);
+    double tx = fx - x0, ty = fy - y0;
+    int x1 = x0 + 1, y1 = y0 + 1 < COV_NY ? y0 + 1 : y0;
+    x0 = (x0 % COV_NX + COV_NX) % COV_NX;
+    x1 = (x1 % COV_NX + COV_NX) % COV_NX;
+    double a = cov_f[y0][x0] * (1 - tx) + cov_f[y0][x1] * tx;
+    double c = cov_f[y1][x0] * (1 - tx) + cov_f[y1][x1] * tx;
+    return a * (1 - ty) + c * ty;
+}
+
+/* többszínű lefedettség-skála a minőséghez (fokozat + tartalék 0..1):
+ * 0..1 piros (zárva, de a nyitás határán), 1 narancs (gyenge), 2 sárga (közepes),
+ * 3 zöld (jó), 4 türkiz (kiváló). A fokozaton belül a szín a jobb felé tart, így a
+ * határokon is folytonos. A narancs, sárga, zöld ugyanaz, mint a táblázatban. */
+Color quality_color(double q)
+{
+    static const double stop[] = { 0.0, 1.0, 2.0, 3.0, 4.0 };
+    static const Color  col[]  = { 0xc0392b, 0xe07b39, 0xf2c94c, 0x3ccf6e, 0x2ee0d0 };
+    enum { NSTOP = sizeof stop / sizeof stop[0] };
+    if (q <= stop[0]) return col[0];
+    for (int k = 1; k < NSTOP; k++)
+        if (q <= stop[k]) return color_mix(col[k - 1], col[k], (q - stop[k - 1]) / (stop[k] - stop[k - 1]));
+    return col[NSTOP - 1];
 }
 
 /* ---------- rajzolás ---------- */
@@ -172,17 +224,24 @@ static void legend(Canvas *c, const MapView *mv)
             cv_text(c, x - text_width(11, 0, s) / 2, ly + 13, 11, FONT_NORMAL, 0xdddddd, s);
         }
     } else {
-        const char *lbl[] = { TR("zárva", "closed"), TR("gyenge", "poor"),
-                              TR("közepes", "fair"), TR("jó", "good") };
+        const char *lbl[] = { TR("gyenge", "poor"), TR("közepes", "fair"),
+                              TR("jó", "good"), TR("kiváló", "excellent") };
         char title[64];
         snprintf(title, sizeof title, TR("Hová jut el a jel: %s", "Signal coverage: %s"), BANDS[mv->mode].name);
-        cv_blend_rect(c, lx - 6, ly - 20, 290, 50, 0x000000, 150);
+        int w = 260;
+        cv_blend_rect(c, lx - 6, ly - 20, w + 34, 50, 0x000000, 150);
         cv_text(c, lx, ly - 17, 12, FONT_BOLD, 0xffffff, title);
-        int x = lx;
-        for (int g = 3; g >= 1; g--) {
-            cv_fill_rect(c, x, ly + 2, 12, 12, grade_color(g));
-            x += 16;
-            x += cv_text(c, x, ly + 1, 12, FONT_NORMAL, 0xdddddd, lbl[g]) + 14;
+        /* színsáv 0,3-tól 4-ig; a címkék a fokozatok színénél */
+        for (int x = 0; x < w; x++)
+            cv_fill_rect(c, lx + x, ly, 1, 10, quality_color(0.3 + (double)x / w * 3.7));
+        static const double at[4] = { 1.0, 2.0, 3.0, 4.0 };
+        for (int k = 0; k < 4; k++) {
+            int x = lx + (int)((at[k] - 0.3) / 3.7 * w) - (k == 3);
+            int tw = text_width(11, 0, lbl[k]);
+            int tx = x - tw / 2;
+            if (tx + tw > lx + w + 22) tx = lx + w + 22 - tw;
+            cv_fill_rect(c, x, ly + 10, 1, 3, 0xffffff);
+            cv_text(c, tx, ly + 13, 11, FONT_NORMAL, 0xdddddd, lbl[k]);
         }
     }
 }
@@ -196,6 +255,7 @@ void map_draw(Canvas *c, const MapView *mv, const PropData *d, const IonoModel *
     /* színtérkép vagy lefedettség + éjszakai árnyék, pixelenként - a vászon
      * valódi (nagyított) felbontásában, hogy nagyított kijelzőn is éles legyen */
     double sc = c->s > 0 ? c->s : 1.0;
+    if (mv->mode >= 0 && mv->cover_valid) cover_smooth(mv, mv->mode);
     int py0 = c->cy0, py1 = c->cy1, px0 = c->cx0, px1 = c->cx1;
     for (int y = py0; y < py1; y++) {
         uint32_t *row = &c->px[(size_t)y * c->w];
@@ -209,12 +269,9 @@ void map_draw(Canvas *c, const MapView *mv, const PropData *d, const IonoModel *
                 if (mv->mode == MAP_FOF2) v *= 35.0 / 15.0;      /* ugyanaz a skála */
                 px = color_mix(px, muf_color(v), 0.62);
             } else if (mv->cover_valid) {
-                int i = (int)((lo + 180.0) / GRID_STEP);
-                int j = (int)((MAP_LAT_TOP - la) / GRID_STEP);
-                if (i >= GRID_NX) i = GRID_NX - 1;
-                if (j >= GRID_NY) j = GRID_NY - 1;
-                int g = mv->grade[j][i][mv->mode];
-                if (g > 0) px = color_mix(px, grade_color(g), 0.55);
+                double g = cover_sample(la, lo);
+                /* a zárt (0) felé a szín fokozatosan halványul el */
+                if (g > 0.02) px = color_mix(px, quality_color(g), 0.58 * (g < 0.7 ? g / 0.7 : 1.0));
             }
             /* éjszaka: sötétítés a szürkületi sávban fokozatosan */
             double cz = grid_sample(mv->cosx, la, lo);

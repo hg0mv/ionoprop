@@ -24,7 +24,7 @@
 #include "fetch.h"
 #include "compat.h"
 
-#define USER_AGENT "IonoProp/0.9.1 (amateur radio propagation tool)"
+#define USER_AGENT "IonoProp/1.0 (amateur radio propagation tool)"
 
 #ifdef _WIN32
 int fetch_init(void) { return 0; }
@@ -75,11 +75,11 @@ static int download(const char *url, const char *dest)
     if (!WinHttpCrackUrl(wurl, 0, 0, &uc)) { win_err(url, "hibás cím"); return -1; }
 
     /* a Windows proxy-beállításait használja (Win 8.1-től automatikusan) */
-    HINTERNET ses = WinHttpOpen(L"IonoProp/0.9.1 (amateur radio propagation tool)",
+    HINTERNET ses = WinHttpOpen(L"IonoProp/1.0 (amateur radio propagation tool)",
                                 4 /* WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY */,
                                 WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!ses)
-        ses = WinHttpOpen(L"IonoProp/0.9.1 (amateur radio propagation tool)",
+        ses = WinHttpOpen(L"IonoProp/1.0 (amateur radio propagation tool)",
                           WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                           WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!ses) { win_err(url, "WinHTTP nem indul"); return -1; }

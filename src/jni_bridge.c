@@ -243,6 +243,18 @@ JNIEXPORT void JNICALL FN(nSetUnits)(JNIEnv *env, jclass cls, jlong h, jboolean 
     ac_set_units(H(h), mi ? 1 : 0);
 }
 
+JNIEXPORT void JNICALL FN(nSetStation)(JNIEnv *env, jclass cls, jlong h, jint power, jint ant)
+{
+    (void)env; (void)cls;
+    ac_set_station(H(h), power, ant);
+}
+
+JNIEXPORT void JNICALL FN(nSetSpotFilter)(JNIEnv *env, jclass cls, jlong h, jint snr)
+{
+    (void)env; (void)cls;
+    ac_set_spot_filter(H(h), snr);
+}
+
 JNIEXPORT jbyteArray JNICALL FN(nHelpText)(JNIEnv *env, jclass cls)
 {
     (void)cls;

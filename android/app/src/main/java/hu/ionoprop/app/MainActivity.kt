@@ -72,6 +72,9 @@ class MainActivity : Activity() {
     private lateinit var table: TargetTable
     private lateinit var fcTitle: TextView
     private lateinit var modeBtn: Button
+    private lateinit var powerBtn: Button
+    private lateinit var antBtn: Button
+    private lateinit var spotFilterBtn: Button
     private lateinit var forecast: ForecastView
     private lateinit var pskSwitch: Switch
     private lateinit var alertSwitch: Switch
@@ -226,6 +229,9 @@ class MainActivity : Activity() {
         map.mode = mapMode
         map.showSpotsLegend = pskEnabled && toff == 0
         modeBtn.text = s.mode
+        powerBtn.text = "${s.power} W"
+        antBtn.text = s.antennaName
+        spotFilterBtn.text = L.t("Szűrés: ", "Filter: ") + s.spotFilter
         val t = s.targets.getOrNull(s.sel)
         val fb = SpannableStringBuilder()
         when {
@@ -271,7 +277,10 @@ class MainActivity : Activity() {
         if (s != null && pskEnabled) {
             sb.append("\n")
             when {
-                s.pskConnected -> sb.append(L.t("PSK Reporter: kapcsolódva – ${s.pskSpots30} spot / 30 perc", "PSK Reporter: connected – ${s.pskSpots30} spots / 30 min"))
+                s.pskConnected -> {
+                    sb.append(L.t("PSK Reporter: kapcsolódva – ${s.pskSpots30} spot / 30 perc", "PSK Reporter: connected – ${s.pskSpots30} spots / 30 min"))
+                    if (s.spotMin > -99) sb.append(", ${s.spotFilter}")
+                }
                 (s.pskStatus.contains("újrapróbálja") || s.pskStatus.contains("retrying")) -> sb.append(s.pskStatus)
                 else -> sb.append(L.t("PSK Reporter: kapcsolódás…", "PSK Reporter: connecting…"))
             }
@@ -796,6 +805,9 @@ class MainActivity : Activity() {
             }
         }
         content.addView(pskSwitch, lp(top = 10f))
+        // szűrés jelerősség szerint: csak az erősebb vételek számítanak
+        spotFilterBtn = smallButton(L.t("Szűrés: mind", "Filter: all")) { pickSpotFilter() }
+        content.addView(spotFilterBtn, lp(w = ViewGroup.LayoutParams.WRAP_CONTENT, top = 2f))
         alertSwitch = Switch(this).apply {
             text = L.t("Értesítés sávnyitáskor (félóránként néz rá)", "Notify on band openings (checks every 30 min)")
             setTextColor(Colors.TEXT)
@@ -821,6 +833,29 @@ class MainActivity : Activity() {
             textSize = 11f
             setTextColor(Colors.DIM)
         }, lp(top = 8f))
+        // állomás: teljesítmény és antenna (a sávjavaslat ehhez igazodik)
+        val stRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        stRow.addView(TextView(this).apply {
+            text = L.t("Állomás:", "Station:")
+            textSize = 14f
+            setTextColor(Colors.TEXT)
+            setPadding(0, 0, dpi(8f), 0)
+        })
+        powerBtn = smallButton("100 W") { pickPower() }
+        stRow.addView(powerBtn)
+        antBtn = smallButton(L.t("dipól", "dipole")) { pickAntenna() }
+        stRow.addView(antBtn, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dpi(6f) })
+        content.addView(stRow, lp(top = 10f))
+        content.addView(TextView(this).apply {
+            text = L.t("A sávjavaslat a teljesítményhez és az antennához igazodik (alap: 100 W, dipól).",
+                       "Band advice adapts to your power and antenna (default: 100 W, dipole).")
+            textSize = 11f
+            setTextColor(Colors.DIM)
+        }, lp(top = 2f))
         // nyelvváltás
         // távolság mértékegysége
         content.addView(Switch(this).apply {
@@ -837,6 +872,54 @@ class MainActivity : Activity() {
             lp(w = ViewGroup.LayoutParams.WRAP_CONTENT, top = 10f))
         content.addView(smallButton(L.t("🌐 English", "🌐 Magyar")) { toggleLang() }, lp(w = ViewGroup.LayoutParams.WRAP_CONTENT, top = 6f))
         return root
+    }
+
+    private val POWERS = intArrayOf(5, 10, 25, 50, 100, 200, 500, 1000)
+
+    private fun pickPower() {
+        val cur = POWERS.indexOf(state?.power ?: 100)
+        AlertDialog.Builder(this)
+            .setTitle(L.t("Adóteljesítmény", "Transmit power"))
+            .setSingleChoiceItems(POWERS.map { "$it W" }.toTypedArray(), cur) { d, i ->
+                d.dismiss()
+                engine.run({ engine.setStation(POWERS[i], -1) }) { update(full = true, mapAlso = true) }
+            }
+            .setNegativeButton(L.t("Mégse", "Cancel"), null)
+            .show()
+    }
+
+    private fun pickAntenna() {
+        val names = if (L.en) arrayOf("Short / indoor", "Vertical / end-fed", "Dipole", "Small yagi (2-3 el.)", "Big yagi (4+ el.)")
+                    else arrayOf("Rövid / beltéri", "Vertikál / end-fed", "Dipól", "Kis yagi (2-3 el.)", "Nagy yagi (4+ el.)")
+        AlertDialog.Builder(this)
+            .setTitle(L.t("Antenna", "Antenna"))
+            .setSingleChoiceItems(names, state?.antenna ?: 2) { d, i ->
+                d.dismiss()
+                engine.run({ engine.setStation(-1, i) }) { update(full = true, mapAlso = true) }
+            }
+            .setNegativeButton(L.t("Mégse", "Cancel"), null)
+            .show()
+    }
+
+    private val SPOT_FILTERS = intArrayOf(-99, -20, -15, -10, -5, 0)
+
+    private fun pickSpotFilter() {
+        val names = SPOT_FILTERS.map {
+            when {
+                it == -99 -> L.t("Mind (nincs szűrés)", "All (no filter)")
+                it == -10 -> L.t("≥ −10 dB (SSB-vel is hallható)", "≥ −10 dB (audible on SSB)")
+                it < 0 -> "≥ −${-it} dB"
+                else -> "≥ $it dB"
+            }
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(L.t("Valódi vételek: csak az erősebbek", "Real spots: stronger ones only"))
+            .setSingleChoiceItems(names, SPOT_FILTERS.indexOf(state?.spotMin ?: -99).coerceAtLeast(0)) { d, i ->
+                d.dismiss()
+                engine.run({ engine.setSpotFilter(SPOT_FILTERS[i]) }) { update(full = true, mapAlso = true) }
+            }
+            .setNegativeButton(L.t("Mégse", "Cancel"), null)
+            .show()
     }
 
     private fun setAlerts(on: Boolean) {

@@ -60,6 +60,11 @@ const char *ac_last_error(const AppCore *a);
 void ac_set_lang(AppCore *a, int lang);
 /* km / mérföld (settings.conf "units"), és a magyarázatok szövege */
 void ac_set_units(AppCore *a, int mi);
+/* állomás: teljesítmény (W) és antenna (0 rövid, 1 vertikál, 2 dipól, 3 kis yagi,
+ * 4 nagy yagi); -1: az nem változik. Utána ac_recompute + újrarajzolás. */
+void ac_set_station(AppCore *a, int power_w, int ant);
+/* valódi vételek: csak az ennél erősebbek (dB) számítanak; -99 = mind */
+void ac_set_spot_filter(AppCore *a, int snr);
 const char *ac_help_text(void);
 
 /* Riasztás sávnyitáskor (alerts.h). ac_check_alerts: az ac_recompute

@@ -32,7 +32,7 @@
 #include "config.h"
 #include <signal.h>
 
-#define VERSION "0.9.1"
+#define VERSION "1.0"
 #define DEFAULT_LOCATOR "JN97mm"   /* Budapest */
 
 typedef struct {
@@ -68,6 +68,9 @@ static void usage(const char *prog)
     printf("  -c MIN      minimális megbízhatóság 0-100 (alap: 25)\n");
     printf("  -T CÉL      célterület hozzáadása: lokátor, hívójel vagy prefix (többször is)\n");
     printf("  -u MÓD      üzemmód: SSB, CW vagy FT8 (alap: a grafikus programban választott)\n");
+    printf("  -p WATT     adóteljesítmény: 5, 10, 25, 50, 100, 200, 500, 1000 (alap: a beállított)\n");
+    printf("  -A ANTENNA  short (rövid/beltéri), vertical (vertikál/end-fed), dipole,\n");
+    printf("              yagi3 (kis yagi), yagi5 (nagy yagi)   (alap: a beállított)\n");
     printf("  -F CÉL      24 órás előrejelzés: a cél sorszáma (-F list) vagy lokátora\n");
     printf("\n  Ellenőrzés valódi vételekkel (PSK Reporter):\n");
     printf("  -P PERC     élő gyűjtés ennyi percig (Ctrl+C-vel előbb is leáll), utána kiértékelés\n");
@@ -279,7 +282,7 @@ static void print_prediction(const Options *o, const PropData *d)
     nt += targets_load_custom(&tg[nt], TARGETS_CUSTOM_MAX);      /* a grafikus programban felvettek */
     for (int i = 0; i < o->n_extra && nt < TARGETS_MAX; i++) tg[nt++] = o->extra[i];
 
-    printf("--- Sávjavaslat most ---\n  ");
+    printf("--- Sávjavaslat most (%s, %d W, %s) ---\n  ", MODE_NAMES[g_mode], g_power_w, ant_name(g_ant, 0, 1));
     put_col("Cél", 22, 0); put_col("km", 5, 1); put_col("irány", 5, 1);
     put_col("MUF", 5, 1); put_col("LUF", 4, 1);
     printf(" ");
@@ -581,8 +584,8 @@ int main(int argc, char **argv)
     int c, loc_given = 0;
     console_init();
     o.color = isatty(STDOUT_FILENO);
-    int mode_given = 0;
-    while ((c = getopt(argc, argv, "l:n:a:c:T:F:P:V:WR:M:u:fsCh")) != -1) {
+    int mode_given = 0, power_given = 0, ant_given = 0;
+    while ((c = getopt(argc, argv, "l:n:a:c:T:F:P:V:WR:M:u:p:A:fsCh")) != -1) {
         switch (c) {
         case 'l': snprintf(o.locator, sizeof o.locator, "%s", optarg); loc_given = 1; break;
         case 'n': o.show_n = atoi(optarg); break;
@@ -613,6 +616,18 @@ int main(int argc, char **argv)
                 o.n_extra++;
             }
             break;
+        case 'p': {
+            int w = atoi(optarg);
+            if (w <= 0) { fprintf(stderr, "Hibás teljesítmény: %s\n", optarg); return 1; }
+            g_power_w = STATION_POWERS[power_index(w)];
+            power_given = 1;
+            break;
+        }
+        case 'A':
+            if (ant_from_code(optarg) < 0) { fprintf(stderr, "Ismeretlen antenna: %s (short, vertical, dipole, yagi3, yagi5)\n", optarg); return 1; }
+            g_ant = ant_from_code(optarg);
+            ant_given = 1;
+            break;
         case 'u':
             if (mode_from_name(optarg) < 0) { fprintf(stderr, "Ismeretlen üzemmód: %s (SSB, CW, FT8)\n", optarg); return 1; }
             g_mode = mode_from_name(optarg);
@@ -621,6 +636,13 @@ int main(int argc, char **argv)
         case 'h': usage(argv[0]); return 0;
         default:  usage(argv[0]); return 1;
         }
+    }
+    {
+        /* a grafikus programban beállított állomás, ha a parancssor nem adta meg */
+        int pw = g_power_w, an = g_ant;
+        station_load();
+        if (power_given) g_power_w = pw;
+        if (ant_given) g_ant = an;
     }
     if (!mode_given) {
         char v[16];

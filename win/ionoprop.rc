@@ -5,8 +5,8 @@
 1 24 "ionoprop.manifest"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     0,9,1,0
-PRODUCTVERSION  0,9,1,0
+FILEVERSION     1,0,0,0
+PRODUCTVERSION  1,0,0,0
 FILEOS          VOS_NT_WINDOWS32
 FILETYPE        VFT_APP
 BEGIN
@@ -16,11 +16,11 @@ BEGIN
     BEGIN
       VALUE "CompanyName",      "HG0MV"
       VALUE "FileDescription",  "IonoProp - ionosphere map and HF band advisor"
-      VALUE "FileVersion",      "0.9.1"
+      VALUE "FileVersion",      "1.0"
       VALUE "InternalName",     "IonoProp"
       VALUE "OriginalFilename", "IonoProp.exe"
       VALUE "ProductName",      "IonoProp"
-      VALUE "ProductVersion",   "0.9.1"
+      VALUE "ProductVersion",   "1.0"
     END
   END
   BLOCK "VarFileInfo"

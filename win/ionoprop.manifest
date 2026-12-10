@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="IonoProp" version="0.9.1.0"/>
+  <assemblyIdentity type="win32" name="IonoProp" version="1.0.0.0"/>
   <description>IonoProp - ionosphere map and HF band advisor</description>
   <!-- minden "A" végű Windows-függvény UTF-8-at használjon (ékezetes felhasználónév, mappák) -->
   <application xmlns="urn:schemas-microsoft-com:asm.v3">

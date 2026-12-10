@@ -45,6 +45,7 @@ typedef struct {
     double conf;          /* mennyire mérésen alapul: 0..1 */
     double absorb[NBANDS];/* D-réteg elnyelés, dB */
     int    grade[NBANDS];
+    float  qual[NBANDS];  /* folytonos minőség 0..4 a térképhez (predict_quality_mode) */
 
     /* a tetszőleges frekvencián való értékeléshez (predict_at_freq) */
     double muf_raw;       /* MUF a hangoló szorzó nélkül */
@@ -74,10 +75,29 @@ extern const char *const MODE_NAMES[NMODES];
 double mode_abs_offset(int mode);           /* dB */
 int    mode_from_name(const char *s);       /* "FT8" -> MODE_FT8, -1 ha ismeretlen */
 
+/* Állomás: teljesítmény és antenna. A 100 W-os dipólhoz képesti többlet (dB)
+ * ugyanúgy tolja el az elnyelési határokat, mint az üzemmód. */
+enum { NPOWERS = 8 };
+enum { ANT_SHORT = 0, ANT_VERTICAL, ANT_DIPOLE, ANT_YAGI3, ANT_YAGI5, NANTS };
+extern const int STATION_POWERS[NPOWERS];   /* 5, 10, 25, 50, 100, 200, 500, 1000 W */
+extern int g_power_w;                       /* W (alap: 100) */
+extern int g_ant;                           /* ANT_* (alap: dipól) */
+double station_db(void);                    /* a mostani beállítással */
+double station_db_for(int power_w, int ant);
+const char *ant_code(int ant);              /* "dipole" (a beállításfájlhoz) */
+int         ant_from_code(const char *s);   /* -1 ha ismeretlen */
+const char *ant_name(int ant, int lang_en, int short_name);
+int         power_index(int w);             /* a legközelebbi a STATION_POWERS-ből */
+
 /* Értékelés 0..3 a nyers MUF-arányból (f / muf_raw), az elnyelésből (dB)
  * és a zavarokból - a g_params és a g_mode alapján. */
 int predict_grade(double ratio_raw, double absorb_db, int polar_pen, int flare);
+/* ugyanez megadott üzemmóddal és állomás-többlettel (dB) */
+int predict_grade_st(double ratio_raw, double absorb_db, int polar_pen, int flare, int mode, double st_db);
+double predict_quality_st(double ratio_raw, double absorb_db, int polar_pen, int flare, int mode, double st_db);
 int predict_grade_mode(double ratio_raw, double absorb_db, int polar_pen, int flare, int mode);
+/* Folytonos minőség 0..4 (a térkép színeihez): 1 gyenge, 2 közepes, 3 jó, 4 kiváló */
+double predict_quality_mode(double ratio_raw, double absorb_db, int polar_pen, int flare, int mode);
 
 /* Egy már kiszámolt útvonal értékelése tetszőleges frekvencián (MHz).
  * Kimenet: nyers MUF-arány és elnyelés; visszatérés: értékelés 0..3 */

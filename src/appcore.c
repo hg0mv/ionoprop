@@ -26,7 +26,7 @@
 #include "alerts.h"
 #include "meteor.h"
 
-#define AC_VERSION     "0.9.1"
+#define AC_VERSION     "1.0"
 #define DEFAULT_LOC    "JN97mm"
 #define MIN_CS         25
 #define MAX_AGE_S      (3 * 3600)
@@ -136,6 +136,8 @@ AppCore *ac_new(const char *cache_dir, const char *config_dir)
         char v[32];
         if (config_get("mode", v, sizeof v) && mode_from_name(v) >= 0) g_mode = mode_from_name(v);
     }
+    station_load();
+    spots_filter_load();
     a->map.mode = MAP_MUF;
     a->map.no_legend = 1;
     a->map_dirty = 1;
@@ -223,7 +225,7 @@ void ac_select_target(AppCore *a, int idx)
 
 int ac_target_from_map(AppCore *a, int w, int h, int x, int y)
 {
-    MapView tmp;
+    static MapView tmp;      /* nagy (a rácsok miatt), ne a veremre kerüljön */
     memset(&tmp, 0, sizeof tmp);
     tmp.w = w;
     tmp.h = h;
@@ -253,6 +255,21 @@ void ac_set_mode(AppCore *a, int mode)
     config_set("mode", MODE_NAMES[mode]);
     a->map_dirty = 1;
     a->map.cover_valid = 0;
+}
+
+/* állomás: teljesítmény (W, -1: marad) és antenna (ANT_*, -1: marad); mentve */
+void ac_set_station(AppCore *a, int power_w, int ant)
+{
+    station_set(power_w, ant);
+    a->map_dirty = 1;
+    a->map.cover_valid = 0;
+}
+
+/* valódi vételek szűrése jelerősség szerint (dB; SPOT_SNR_ALL = -99: mind) */
+void ac_set_spot_filter(AppCore *a, int snr)
+{
+    spots_filter_set(snr);
+    a->map_dirty = 1;
 }
 
 const char *ac_last_error(const AppCore *a) { return a->err; }
@@ -501,6 +518,14 @@ char *ac_state_json(AppCore *a)
     cJSON_AddBoolToObject(r, "lang_saved", a->lang_saved);
     cJSON_AddBoolToObject(r, "alerts", alerts_enabled());
     cJSON_AddStringToObject(r, "units", dist_unit());
+    cJSON_AddNumberToObject(r, "power", g_power_w);
+    {
+        char fl[24];
+        cJSON_AddNumberToObject(r, "spot_min", g_spot_min_snr);
+        cJSON_AddStringToObject(r, "spot_filter", spots_filter_label(fl, sizeof fl));
+    }
+    cJSON_AddNumberToObject(r, "antenna", g_ant);
+    cJSON_AddStringToObject(r, "antenna_name", ant_name(g_ant, g_lang == LANG_EN, 1));
     cJSON_AddBoolToObject(r, "units_saved", a->units_saved);
     cJSON_AddNumberToObject(r, "mode_idx", g_mode);
 

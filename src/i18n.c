@@ -77,8 +77,9 @@ const char *help_text(void)
 "D és E réteg - nappali alsó rétegek. A D réteg nappal elnyeli az alsó sávokat (160, 80 m), napnyugta után eltűnik.\n"
 "Es, foEs - sporadikus E: hirtelen, foltszerű erős E réteg, főleg nyáron. 10, 8 és 6 m-en rövid, erős nyitásokat okoz. Előre nem jelezhető.\n"
 "Ionoszonda - mérőállomás, amely rádióimpulzusokkal méri a rétegeket. A '~' jel: a közelben nincs ionoszonda, az érték becslés.\n"
-"Színek - zöld: jó, sárga: közepes, narancs: gyenge, de próbálható, sötét: zárva. Fehér pont: valódi erős vétel, szürke kör: csak gyenge (FT8) vétel.\n"
+"Színek - türkiz: kiváló, zöld: jó, sárga: közepes, narancs: gyenge, de próbálható, piros: a nyitás határán, sötét: zárva. Fehér pont: valódi erős vétel, szürke kör: csak gyenge (FT8) vétel.\n"
 "SSB / CW / FT8 - a CW kb. 8 dB-lel, az FT8 kb. 16 dB-lel gyengébb jelet is visz, ezért velük több sáv nyitott.\n"
+"Teljesítmény, antenna - asztalon a fejlécben (W és O billentyű), Androidon lent az Állomás sorban állítható. A 100 W-os dipólhoz képest pl. 10 W 10 dB-lel, egy rövid beltéri antenna kb. 10 dB-lel gyengébb, egy nagy yagi kb. 9 dB-lel erősebb: ennyivel kevesebb vagy több elnyelést bír el a jel.\n"
 "Meteorraj, ZHR - meteorszórás: a meteorok ionizált nyoma másodpercekre visszaveri a 6 és 2 m-es jeleket (500-2000 km). A ZHR az óránkénti meteorszám a csúcson. Akkor jó, ha a rádiáns (ahonnan a meteorok jönnek) fent van: a sor végén az UTC-órák, amikor a QTH-ról legalább 25 fokon áll.\n"
 "Szürkevonal - a napkelte és napnyugta sávja. Itt az alsó sávokon gyakran különösen jó a terjedés.",
 "SFI - solar flux (10.7 cm): how strongly the Sun ionizes the atmosphere. Around 70 is low, above 150 is high. The higher it is, the higher the bands that open.\n"
@@ -91,8 +92,9 @@ const char *help_text(void)
 "D and E layers - low layers present in daytime. The D layer absorbs the low bands (160, 80 m) during the day and disappears after sunset.\n"
 "Es, foEs - sporadic E: sudden, patchy, strong E layer, mostly in summer. It causes short, strong openings on 10, 8 and 6 m. It cannot be forecast.\n"
 "Ionosonde - a station that measures the layers with radio pulses. A '~' sign: no ionosonde nearby, the value is an estimate.\n"
-"Colours - green: good, yellow: fair, orange: poor but worth a try, dark: closed. White dot: real strong spot, grey ring: weak (FT8) spots only.\n"
+"Colours - cyan: excellent, green: good, yellow: fair, orange: poor but worth a try, red: on the edge of opening, dark: closed. White dot: real strong spot, grey ring: weak (FT8) spots only.\n"
 "SSB / CW / FT8 - CW copes with about 8 dB and FT8 with about 16 dB weaker signals, so more bands are open with them.\n"
+"Power, antenna - set in the header on the desktop (W and O keys), on Android in the Station row at the bottom. Compared with 100 W into a dipole, e.g. 10 W is 10 dB weaker, a short indoor antenna about 10 dB weaker, a big yagi about 9 dB stronger: the signal copes with that much less or more absorption.\n"
 "Meteor shower, ZHR - meteor scatter: the ionized trails of meteors reflect 6 and 2 m signals for seconds (500-2000 km). ZHR is the hourly meteor rate at the peak. Best when the radiant (where the meteors come from) is up: the UTC hours at the end of the line are when it stands at least 25 degrees high at your QTH.\n"
 "Grey line - the band of sunrise and sunset. Propagation on the low bands is often especially good here.");
 }

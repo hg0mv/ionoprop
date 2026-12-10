@@ -83,6 +83,10 @@ class Engine(context: Context) {
     fun setLang(en: Boolean) = Native.nSetLang(h, if (en) 1 else 0)
     fun setAlerts(on: Boolean) = Native.nSetAlerts(h, on)
     fun setUnits(mi: Boolean) = Native.nSetUnits(h, mi)
+    /** teljesítmény (W) és antenna (0..4); -1: az nem változik */
+    fun setStation(power: Int, ant: Int) = Native.nSetStation(h, power, ant)
+    /** valódi vételek: csak az ennél erősebbek (dB) számítanak; -99 = mind */
+    fun setSpotFilter(snr: Int) = Native.nSetSpotFilter(h, snr)
     /** a magyarázatok szövege (az aktuális nyelven) */
     fun helpText(): String = Native.nHelpText()?.let { String(it, Charsets.UTF_8) } ?: ""
     /** az új nyitások szövegei (az ac_recompute után) */

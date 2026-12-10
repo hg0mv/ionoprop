@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <time.h>
 
 #include "../src/data.h"
 #include "../src/parse.h"
@@ -273,6 +274,44 @@ int main(void)
         g_units_mi = 0;
         CHECK(dist_out(1000) == 1000 && strcmp(dist_unit(), "km") == 0);
         CHECK(strstr(help_text(), "MUF") != NULL);
+    }
+
+    /* szűrés jelerősség szerint */
+    {
+        char tmpl[] = "/tmp/ionoprop_es_XXXXXX";
+        char *dir = mkdtemp(tmpl);
+        if (dir) setenv("XDG_CONFIG_HOME", dir, 1);
+        SpotStore ss;
+        CHECK(spots_init(&ss) == 0);
+        time_t now = time(NULL);
+        int snrs[4] = { -22, -12, -7, 3 };
+        for (int i = 0; i < 4; i++) {
+            RecentSpot *r = &ss.s[ss.n++];
+            memset(r, 0, sizeof *r);
+            r->t = now - 60; r->band = 5; r->snr = snrs[i]; r->pair = 100 + i; r->es = 1;
+        }
+        spots_filter_set(SPOT_SNR_ALL);
+        CHECK(spots_recent(&ss, now) == 4);
+        spots_filter_set(-10);
+        CHECK(g_spot_min_snr == -10);
+        CHECK(spots_recent(&ss, now) == 2);
+        EsNow en;
+        spots_es_now(&ss, now, &en);
+        CHECK(en.pairs[5] == 2);
+        spots_filter_set(-11);                    /* a legközelebbi lépcső */
+        CHECK(g_spot_min_snr == -10);
+        g_spot_min_snr = SPOT_SNR_ALL;
+        spots_filter_load();                      /* a mentett: -10 */
+        CHECK(g_spot_min_snr == -10);
+        spots_filter_step(+1);
+        CHECK(g_spot_min_snr == -5);
+        spots_filter_step(+1); spots_filter_step(+1);   /* 0, aztán körbe: mind */
+        CHECK(g_spot_min_snr == SPOT_SNR_ALL);
+        char fl[24];
+        spots_filter_set(-15);
+        CHECK(strstr(spots_filter_label(fl, sizeof fl), "15 dB") != NULL);
+        spots_filter_set(SPOT_SNR_ALL);
+        spots_free(&ss);
     }
 
     if (fails) { printf("Es / Kp: %d hiba\n", fails); return 1; }

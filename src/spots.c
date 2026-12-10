@@ -7,10 +7,57 @@
 #include <string.h>
 
 #include "spots.h"
+#include "config.h"
+#include "i18n.h"
 #include "geo.h"
 
 /* Es-felhő színe a térképen */
 #define ES_COLOR 0xd65cff
+
+/* ---------- szűrés jelerősség szerint ---------- */
+
+const int SPOT_FILTER_STEPS[SPOT_NFILTER] = { SPOT_SNR_ALL, -20, -15, -10, -5, 0 };
+int g_spot_min_snr = SPOT_SNR_ALL;
+
+static int spot_ok(const RecentSpot *r) { return r->snr >= g_spot_min_snr; }
+
+void spots_filter_set(int snr)
+{
+    int best = 0;
+    for (int i = 1; i < SPOT_NFILTER; i++)
+        if (abs(SPOT_FILTER_STEPS[i] - snr) < abs(SPOT_FILTER_STEPS[best] - snr)) best = i;
+    g_spot_min_snr = SPOT_FILTER_STEPS[best];
+    char v[16];
+    if (g_spot_min_snr == SPOT_SNR_ALL) snprintf(v, sizeof v, "all");
+    else snprintf(v, sizeof v, "%d", g_spot_min_snr);
+    config_set("spot_min", v);
+}
+
+void spots_filter_load(void)
+{
+    char v[16];
+    g_spot_min_snr = SPOT_SNR_ALL;
+    if (config_get("spot_min", v, sizeof v) && strcmp(v, "all") != 0) {
+        int x = atoi(v);
+        for (int i = 1; i < SPOT_NFILTER; i++) if (SPOT_FILTER_STEPS[i] == x) g_spot_min_snr = x;
+    }
+}
+
+void spots_filter_step(int dir)
+{
+    int i = 0;
+    for (int k = 0; k < SPOT_NFILTER; k++) if (SPOT_FILTER_STEPS[k] == g_spot_min_snr) i = k;
+    i = (i + dir + SPOT_NFILTER) % SPOT_NFILTER;
+    spots_filter_set(SPOT_FILTER_STEPS[i]);
+}
+
+const char *spots_filter_label(char *buf, size_t len)
+{
+    if (g_spot_min_snr == SPOT_SNR_ALL) snprintf(buf, len, "%s", TR("mind", "all"));
+    else if (g_spot_min_snr < 0) snprintf(buf, len, "≥ −%d dB", -g_spot_min_snr);
+    else snprintf(buf, len, "≥ %d dB", g_spot_min_snr);
+    return buf;
+}
 
 int spots_init(SpotStore *st)
 {
@@ -74,7 +121,7 @@ void spots_add(SpotStore *st, IonoModel *m, const PropData *d,
 int spots_recent(const SpotStore *st, time_t now)
 {
     int n = 0;
-    for (int i = 0; i < st->n; i++) if (now - st->s[i].t <= SPOT_SHOW) n++;
+    for (int i = 0; i < st->n; i++) if (now - st->s[i].t <= SPOT_SHOW && spot_ok(&st->s[i])) n++;
     return n;
 }
 
@@ -86,7 +133,7 @@ int spots_on_target(const SpotStore *st, double qlat, double qlon,
     int nseen = 0, nstrong = 0;
     for (int i = 0; i < st->n; i++) {
         const RecentSpot *r = &st->s[i];
-        if (r->band != band || now - r->t > SPOT_SHOW) continue;
+        if (r->band != band || now - r->t > SPOT_SHOW || !spot_ok(r)) continue;
         if (t->nvis) {
             if (r->dist > 300.0) continue;
         } else {
@@ -116,7 +163,7 @@ void spots_es_now(const SpotStore *st, time_t now, EsNow *es)
     unsigned seen[NBANDS][MAXP];
     for (int i = 0; i < st->n; i++) {
         const RecentSpot *r = &st->s[i];
-        if (!r->es || now - r->t > SPOT_SHOW || r->band < 0 || r->band >= NBANDS) continue;
+        if (!r->es || now - r->t > SPOT_SHOW || r->band < 0 || r->band >= NBANDS || !spot_ok(r)) continue;
         int b = r->band, dup = 0;
         int lim = es->pairs[b] < MAXP ? es->pairs[b] : MAXP;
         for (int k = 0; k < lim; k++) if (seen[b][k] == r->pair) { dup = 1; break; }
@@ -162,7 +209,7 @@ void spots_draw(Canvas *c, const MapView *mv, const SpotStore *st, time_t now, d
     /* először az Es-felhők (alul), utána a távoli végek */
     for (int i = 0; i < st->n; i++) {
         const RecentSpot *r = &st->s[i];
-        if (!r->es || now - r->t > SPOT_SHOW) continue;
+        if (!r->es || now - r->t > SPOT_SHOW || !spot_ok(r)) continue;
         if (band_mode ? r->band != mv->mode : r->band < B11) continue;
         double x, y;
         map_to_screen(mv, r->mlat, r->mlon, &x, &y);
@@ -172,7 +219,7 @@ void spots_draw(Canvas *c, const MapView *mv, const SpotStore *st, time_t now, d
     if (band_mode) {
         for (int i = 0; i < st->n; i++) {
             const RecentSpot *r = &st->s[i];
-            if (r->band != mv->mode || now - r->t > SPOT_SHOW) continue;
+            if (r->band != mv->mode || now - r->t > SPOT_SHOW || !spot_ok(r)) continue;
             double x, y;
             map_to_screen(mv, r->flat, r->flon, &x, &y);
             /* erősebb jel = nagyobb pont */

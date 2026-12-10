@@ -7,6 +7,7 @@
 #ifndef IONOPROP_SPOTS_H
 #define IONOPROP_SPOTS_H
 
+#include <stddef.h>
 #include <time.h>
 #include "canvas.h"
 #include "data.h"
@@ -36,6 +37,18 @@ typedef struct {
     RecentSpot *s;
     int         n;
 } SpotStore;
+
+/* Szűrés jelerősség szerint: csak az ennél erősebb (dB) vételek számítanak
+ * mindenhol (térkép, táblázat, Es most, riasztás). SPOT_SNR_ALL: nincs szűrés.
+ * A settings.conf-ba mentve ("spot_min"). */
+#define SPOT_SNR_ALL  (-99)
+enum { SPOT_NFILTER = 6 };
+extern const int SPOT_FILTER_STEPS[SPOT_NFILTER];   /* -99 (mind), -20, -15, -10, -5, 0 */
+extern int g_spot_min_snr;
+void spots_filter_load(void);
+void spots_filter_set(int snr);                   /* és mentés */
+void spots_filter_step(int dir);                  /* +1 szigorúbb, -1 lazább (körbe) */
+const char *spots_filter_label(char *buf, size_t len);   /* "mind" / "≥ −10 dB" */
 
 int  spots_init(SpotStore *st);                 /* 0 = rendben */
 void spots_free(SpotStore *st);

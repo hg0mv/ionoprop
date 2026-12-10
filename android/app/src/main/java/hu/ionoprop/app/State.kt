@@ -67,6 +67,11 @@ class AppState(
     val lang: String,          // "hu" / "en"
     val langSaved: Boolean,
     val units: String,         // "km" / "mi"
+    val power: Int,            // adóteljesítmény, W
+    val antenna: Int,          // 0 rövid, 1 vertikál, 2 dipól, 3 kis yagi, 4 nagy yagi
+    val antennaName: String,
+    val spotMin: Int,          // szűrés: -99 = mind, különben dB
+    val spotFilter: String,    // "mind" / "≥ −10 dB"
     val meteorText: String,    // meteorraj: az aktív vagy a következő
     val meteorActive: Boolean,
     // napkelte / napnyugta (UTC másodperc); állapot: 0 = van, 1 = egész nap fenn, -1 = lent
@@ -172,6 +177,11 @@ class AppState(
                 lang = r.optString("lang", "hu"),
                 langSaved = r.optBoolean("lang_saved", false),
                 units = r.optString("units", "km"),
+                power = r.optInt("power", 100),
+                antenna = r.optInt("antenna", 2),
+                antennaName = r.optString("antenna_name", ""),
+                spotMin = r.optInt("spot_min", -99),
+                spotFilter = r.optString("spot_filter", ""),
                 meteorText = r.optJSONObject("meteor")?.optString("text", "") ?: "",
                 meteorActive = r.optJSONObject("meteor")?.optBoolean("active", false) ?: false,
                 sunQthState = sun.optInt("qth_state", 0),

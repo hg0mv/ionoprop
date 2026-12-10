@@ -17,6 +17,11 @@
 #define GRID_STEP     3.0
 #define GRID_NX     120          /* 360 / 3 */
 #define GRID_NY      47          /* (80 + 60) / 3, felfelé kerekítve */
+/* a sávtérkép (lefedettség) sűrűbb rácson: 2 fok */
+#define COV_STEP      2.0
+#define COV_NX      180          /* 360 / 2 */
+#define COV_NY       70          /* (80 + 60) / 2 */
+#define COV_QSCALE   60.0        /* a minőség (0..4) bájtban: 0..240 */
 
 /* Térkép módok: MAP_MUF, MAP_FOF2, vagy 0..NBANDS-1 = adott sáv lefedettsége */
 enum { MAP_MUF = -2, MAP_FOF2 = -1 };
@@ -28,13 +33,13 @@ typedef struct {
     float  muf[GRID_NY][GRID_NX];          /* MUF(3000), MHz */
     float  fof2[GRID_NY][GRID_NX];
     float  cosx[GRID_NY][GRID_NX];         /* napzenit koszinusza */
-    uint8_t grade[GRID_NY][GRID_NX][NBANDS]; /* QTH -> pont útvonal értékelése */
+    uint8_t qual[COV_NY][COV_NX][NBANDS];    /* QTH -> pont: minőség 0..4, x COV_QSCALE */
     time_t layer_t, cover_t;               /* mikorra számoltuk */
     int    cover_valid;
 } MapView;
 
 /* Rácsértékek számítása a modell aktuális idejére (m->t).
- * with_coverage: a sávonkénti lefedettséget is (lassabb, kb. 5600 útvonal). */
+ * with_coverage: a sávonkénti lefedettséget is (lassabb, 12 600 útvonal). */
 void map_compute(MapView *mv, const IonoModel *m, const PropData *d,
                  double qlat, double qlon, int with_coverage);
 
@@ -49,5 +54,7 @@ int  screen_to_map(const MapView *mv, int x, int y, double *lat, double *lon);
 /* Színskálák */
 Color muf_color(double mhz);
 Color grade_color(int g);
+/* Többszínű lefedettség-skála a folytonos minőséghez (0..4) */
+Color quality_color(double q);
 
 #endif

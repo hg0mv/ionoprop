@@ -119,34 +119,37 @@ class MapPanel(context: Context, private val onTap: (bmpW: Int, bmpH: Int, x: In
                 v += step
             }
         } else {
-            val lbl = if (L.en) arrayOf("good", "fair", "weak") else arrayOf("jó", "közepes", "gyenge")
+            val lbl = if (L.en) arrayOf("poor", "fair", "good", "excellent") else arrayOf("gyenge", "közepes", "jó", "kiváló")
             val title = L.t("Hová jut el a jel: ", "Where the signal reaches: ") + BAND_NAMES.getOrElse(mode) { "?" }
-            var w = bold.measureText(title)
-            var row = 0f
-            for (s in lbl) row += context.dp(16f) + text.measureText(s)
-            if (row > w) w = row
+            val barW = min(context.dp(200f), width * 0.5f)
+            var w = maxOf(bold.measureText(title), barW + text.measureText(lbl[3]) / 2)
             if (showSpotsLegend) {
                 val sw = context.dp(29f) + text.measureText(L.t("valódi vétel (30 perc)", "real spot (30 min)")) + context.dp(13f) +
                         text.measureText(L.t("sporadikus E", "sporadic E"))
                 if (sw > w) w = sw
             }
-            val lines = if (showSpotsLegend) 3 else 2
-            val boxH = lineH * lines + context.dp(8f)
+            val lines = if (showSpotsLegend) 4 else 3
+            val boxH = lineH * lines + context.dp(10f)
             val y0 = height - boxH - context.dp(4f)
             fill.color = 0x99000000.toInt()
             c.drawRoundRect(RectF(x0, y0, x0 + w + pad * 2, y0 + boxH), pad, pad, fill)
             c.drawText(title, x0 + pad, y0 + lineH, bold)
-            var x = x0 + pad
-            val y = y0 + lineH * 2
-            for ((i, s) in lbl.withIndex()) {
-                fill.color = Colors.grade(3 - i)
-                c.drawRect(x, y - context.dp(9f), x + context.dp(9f), y, fill)
-                x += context.dp(12f)
-                c.drawText(s, x, y, text)
-                x += text.measureText(s) + context.dp(8f)
+            // színsáv 0,3-tól 4-ig, a címkék a fokozatoknál (1 gyenge ... 4 kiváló)
+            val by = y0 + lineH + context.dp(4f)
+            val steps = barW.toInt().coerceAtLeast(1)
+            for (i in 0 until steps) {
+                fill.color = Colors.quality(0.3 + i.toDouble() / steps * 3.7)
+                c.drawRect(x0 + pad + i, by, x0 + pad + i + 1.5f, by + context.dp(6f), fill)
+            }
+            for ((k, s) in lbl.withIndex()) {
+                val x = x0 + pad + ((k + 1 - 0.3) / 3.7 * barW).toFloat()
+                var tx = x - text.measureText(s) / 2
+                val maxX = x0 + pad + w - text.measureText(s)
+                if (tx > maxX) tx = maxX
+                c.drawText(s, tx, by + context.dp(6f) + lineH * 0.9f, text)
             }
             if (showSpotsLegend) {
-                val yy = y0 + lineH * 3
+                val yy = y0 + lineH * 4
                 fill.color = 0xFF000000.toInt()
                 c.drawCircle(x0 + pad + context.dp(4f), yy - context.dp(4f), context.dp(4f), fill)
                 fill.color = 0xFFFFFFFF.toInt()

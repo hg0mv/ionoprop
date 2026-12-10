@@ -21,8 +21,8 @@ android {
         applicationId = "hu.ionoprop.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.9.1"
+        versionCode = 13
+        versionName = "1.0"
         ndk {
             // telefonok (arm64, régebbi arm) és az emulátor (x86_64)
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")

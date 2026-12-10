@@ -42,6 +42,18 @@ object Colors {
         return 0xFF000000.toInt() or MUF_COL.last()
     }
 
+    private val Q_STOP = doubleArrayOf(0.0, 1.0, 2.0, 3.0, 4.0)
+    private val Q_COL = intArrayOf(0xc0392b, 0xe07b39, 0xf2c94c, 0x3ccf6e, 0x2ee0d0)
+
+    /** Lefedettség-skála 0..4 (mint a C-oldali quality_color): piros, narancs, sárga, zöld, türkiz */
+    fun quality(q: Double): Int {
+        if (q <= Q_STOP[0]) return 0xFF000000.toInt() or Q_COL[0]
+        for (i in 1 until Q_STOP.size) {
+            if (q <= Q_STOP[i]) return mix(Q_COL[i - 1], Q_COL[i], (q - Q_STOP[i - 1]) / (Q_STOP[i] - Q_STOP[i - 1]))
+        }
+        return 0xFF000000.toInt() or Q_COL.last()
+    }
+
     private fun mix(a: Int, b: Int, t: Double): Int {
         fun ch(c: Int, s: Int) = (c shr s) and 0xFF
         val r = (ch(a, 16) * (1 - t) + ch(b, 16) * t + 0.5).toInt()

@@ -19,6 +19,8 @@ object Native {
     @JvmStatic external fun nSetLang(h: Long, lang: Int)
     @JvmStatic external fun nSetAlerts(h: Long, on: Boolean)
     @JvmStatic external fun nSetUnits(h: Long, mi: Boolean)
+    @JvmStatic external fun nSetStation(h: Long, power: Int, ant: Int)
+    @JvmStatic external fun nSetSpotFilter(h: Long, snr: Int)
     @JvmStatic external fun nHelpText(): ByteArray?
     @JvmStatic external fun nCheckAlerts(h: Long): ByteArray?
     @JvmStatic external fun nAddTarget(h: Long, input: ByteArray): Int

@@ -83,7 +83,7 @@ WIN_LIBS   = -static -lwinhttp -lws2_32 -lgdi32 -luser32 -lpthread -lm
 WIN_CORE   = src/loader.c src/fetch.c src/parse.c src/geo.c src/solar.c src/model.c \
              src/predict.c src/config.c src/pskr.c src/validate.c src/cache.c src/compat.c src/targets.c src/i18n.c src/meteor.c
 WIN_GUI    = src/gui.c src/platform_win32.c src/canvas.c src/mapview.c src/map_data.c src/spots.c src/rig.c src/alerts.c
-VERSION    = 0.9.1
+VERSION    = 1.0
 
 windows: win/IonoProp.exe win/ionoprop-cli.exe
 

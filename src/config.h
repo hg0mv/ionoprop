@@ -28,4 +28,9 @@ int config_save_locator(const char *loc);
 int config_get(const char *key, char *buf, size_t len);
 int config_set(const char *key, const char *value);
 
+/* Állomás (teljesítmény W, antenna ANT_*) betöltése / beállítása és mentése
+ * a settings.conf-ba ("power", "antenna") */
+void station_load(void);
+void station_set(int power_w, int ant);    /* -1: azt nem változtatja */
+
 #endif

@@ -126,6 +126,52 @@ int main(void)
         CHECK(im.t == now);                            /* idő visszaállítva */
     }
 
+    /* a térkép folytonos minősége mindig a táblázat fokozatán belül marad */
+    {
+        int bad = 0;
+        for (int mode = 0; mode < NMODES; mode++)
+            for (int pp = 0; pp <= 2; pp++)
+                for (double r = 0.05; r < 1.6; r += 0.01)
+                    for (double A = 0; A < 90; A += 0.5) {
+                        int g = predict_grade_mode(r, A, pp, 0, mode);
+                        double q = predict_quality_mode(r, A, pp, 0, mode);
+                        if (q < g || q >= g + 1) bad++;
+                    }
+        CHECK(bad == 0);
+        CHECK(predict_quality_mode(0.5, 1.0, 0, 0, MODE_SSB) > 3.5);   /* kiváló */
+        CHECK(predict_quality_mode(0.5, 1.0, 0, 1, MODE_SSB) == 0);    /* napkitörés */
+    }
+
+    /* állomás: 100 W dipól = nincs eltolás; QRP rosszabb, nagy állomás jobb */
+    {
+        CHECK(fabs(station_db_for(100, ANT_DIPOLE)) < 1e-9);
+        CHECK(fabs(station_db_for(1000, ANT_DIPOLE) - 10.0) < 1e-9);
+        CHECK(station_db_for(5, ANT_SHORT) < -20.0);
+        int bad = 0, worse = 0, better = 0;
+        for (double r = 0.05; r < 1.6; r += 0.02)
+            for (double A = 0; A < 90; A += 1.0) {
+                int g0 = predict_grade_mode(r, A, 0, 0, MODE_SSB);
+                CHECK(predict_grade_st(r, A, 0, 0, MODE_SSB, 0.0) == g0);
+                int gq = predict_grade_st(r, A, 0, 0, MODE_SSB, station_db_for(5, ANT_SHORT));
+                int gb = predict_grade_st(r, A, 0, 0, MODE_SSB, station_db_for(1000, ANT_YAGI5));
+                if (gq > g0) worse++;            /* QRP sosem lehet jobb */
+                if (gb < g0) better++;           /* nagy állomás sosem lehet rosszabb */
+                for (int k = 0; k < 2; k++) {
+                    double st = k ? station_db_for(5, ANT_SHORT) : station_db_for(1000, ANT_YAGI5);
+                    int g = predict_grade_st(r, A, 0, 0, MODE_FT8, st);
+                    double q = predict_quality_st(r, A, 0, 0, MODE_FT8, st);
+                    if (q < g || q >= g + 1) bad++;
+                }
+            }
+        CHECK(worse == 0);
+        CHECK(better == 0);
+        CHECK(bad == 0);
+        /* QRP-vel is van nyitott sáv kis elnyelésnél */
+        CHECK(predict_grade_st(0.6, 1.0, 0, 0, MODE_SSB, station_db_for(5, ANT_SHORT)) == 3);
+        CHECK(power_index(100) == 4 && power_index(120) == 4 && power_index(3) == 0 && power_index(5000) == 7);
+        CHECK(ant_from_code("yagi5") == ANT_YAGI5 && ant_from_code("x") == -1);
+    }
+
     if (fails) { printf("\n%d teszt HIBÁS\n", fails); return 1; }
     printf("Számítás: minden teszt rendben.\n");
     return 0;

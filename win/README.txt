@@ -1,4 +1,4 @@
-IonoProp 0.9.1 - Windows version
+IonoProp 1.0 - Windows version
 ==============================
 
 Ionosphere map and HF band advisor for radio amateurs.
@@ -33,6 +33,10 @@ KEYS
   1 ... 9, 0, -, =       band map: 160, 80, 60, 40, 30, 20, 17, 15,
                          12, 10, 8, 6 m   (C: 11 m)
   U                      mode: SSB -> CW -> FT8
+  W / Shift+W            power up / down (5 ... 1000 W)
+  O / Shift+O            antenna: short, vertical, dipole, small / big yagi
+                         (or click "100 W" and "dipole" in the header;
+                         right click goes back)
   T                      new target (locator, callsign or prefix)
   S                      save the point selected on the map
   Delete                 delete the selected own target
@@ -42,6 +46,8 @@ KEYS
   L                      change your locator
                          (or click "QTH: ..." in the header)
   P                      real spots (PSK Reporter) on/off
+  D / Shift+D            filter real spots by strength
+                         (all, >= -20 ... 0 dB; or click "PSK:" in the header)
   A                      band-opening alerts on/off
   N                      language: Hungarian / English
   F11                    full screen on/off (Esc leaves full screen)

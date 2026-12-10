@@ -75,7 +75,7 @@ class Fetcher(private val dir: File) {
     }
 
     companion object {
-        const val USER_AGENT = "IonoProp-Android/0.9.1 (amateur radio propagation tool)"
+        const val USER_AGENT = "IonoProp-Android/1.0 (amateur radio propagation tool)"
         const val FORCE_MIN_AGE = 5 * 60L
         const val BACKOFF_MAX_MS = 15 * 60_000L
         /** fájlnév -> (sikertelen próbák száma, következő próba ideje); közös az app és a háttér között */

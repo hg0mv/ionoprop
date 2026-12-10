@@ -9,6 +9,7 @@
 #include <sys/stat.h>
 
 #include "config.h"
+#include "predict.h"
 #include "compat.h"
 
 static int config_dir(char *dir, size_t len)
@@ -161,4 +162,26 @@ int config_save(const PredictParams *p, const char *comment)
     fprintf(f, "abs_closed = %.1f\n", p->abs_closed);
     if (fclose(f) != 0) { remove(tmp); return -1; }
     return replace_file(tmp, path);
+}
+
+/* ---------- állomás: teljesítmény és antenna ---------- */
+
+void station_load(void)
+{
+    char v[32];
+    if (config_get("power", v, sizeof v)) {
+        int w = atoi(v);
+        if (w > 0 && w <= 100000) g_power_w = STATION_POWERS[power_index(w)];
+    }
+    if (config_get("antenna", v, sizeof v) && ant_from_code(v) >= 0) g_ant = ant_from_code(v);
+}
+
+void station_set(int power_w, int ant)
+{
+    char v[16];
+    if (power_w > 0) g_power_w = STATION_POWERS[power_index(power_w)];
+    if (ant >= 0 && ant < NANTS) g_ant = ant;
+    snprintf(v, sizeof v, "%d", g_power_w);
+    config_set("power", v);
+    config_set("antenna", ant_code(g_ant));
 }

@@ -1,4 +1,4 @@
-﻿IonoProp 0.9.1 – Windows-változat
+﻿IonoProp 1.0 – Windows-változat
 ================================
 
 Ionoszféra-térkép és sávjavaslat rádióamatőröknek.
@@ -32,6 +32,10 @@ HASZNÁLAT
   1 … 9, 0, -, =        sávtérkép: 160, 80, 60, 40, 30, 20, 17, 15,
                         12, 10, 8, 6 m   (c: 11 m)
   U                     üzemmód: SSB → CW → FT8
+  W / Shift+W           teljesítmény fel / le (5 … 1000 W)
+  O / Shift+O           antenna: rövid, vertikál, dipól, kis / nagy yagi
+                        (vagy kattintás a fejlécben a „100 W” és
+                        a „dipól” gombra; jobb gombbal visszafelé)
   T                     új célterület (lokátor, hívójel vagy prefix)
   S                     a térképen kijelölt pont mentése
   Delete                a kijelölt saját célterület törlése
@@ -41,6 +45,8 @@ HASZNÁLAT
   L                     saját lokátor megváltoztatása
                         (vagy kattintás a „QTH: …” feliratra)
   P                     valódi vételek (PSK Reporter) ki/be
+  D / Shift+D           valódi vételek szűrése jelerősség szerint
+                        (mind, ≥ −20 … 0 dB; vagy kattintás a „PSK:” feliratra)
   A                     riasztás sávnyitáskor ki/be
   N                     nyelv: magyar / angol (English)
   F11                   teljes képernyő be/ki (Esc: kilépés belőle)

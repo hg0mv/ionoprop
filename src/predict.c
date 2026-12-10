@@ -62,6 +62,66 @@ double mode_abs_offset(int mode)
     return (mode >= 0 && mode < NMODES) ? MODE_ABS_DB[mode] : 0.0;
 }
 
+/* ---------- állomás: teljesítmény és antenna ---------- */
+
+const int STATION_POWERS[NPOWERS] = { 5, 10, 25, 50, 100, 200, 500, 1000 };
+/* az antenna nyeresége a dipólhoz képest (dB), kerekítve; a vételre is számít */
+static const double ANT_GAIN_DB[NANTS] = { -10.0, -3.0, 0.0, 5.0, 9.0 };
+static const char *const ANT_CODES[NANTS] = { "short", "vertical", "dipole", "yagi3", "yagi5" };
+static const char *const ANT_HU[NANTS] = { "rövid / beltéri", "vertikál / end-fed", "dipól", "kis yagi (2-3 el.)", "nagy yagi (4+ el.)" };
+static const char *const ANT_EN[NANTS] = { "short / indoor", "vertical / end-fed", "dipole", "small yagi (2-3 el.)", "big yagi (4+ el.)" };
+static const char *const ANT_SHORT_HU[NANTS] = { "rövid", "vertikál", "dipól", "kis yagi", "nagy yagi" };
+static const char *const ANT_SHORT_EN[NANTS] = { "short", "vertical", "dipole", "small yagi", "big yagi" };
+
+int g_power_w = 100;
+int g_ant = ANT_DIPOLE;
+
+double station_db_for(int power_w, int ant)
+{
+    if (power_w <= 0) power_w = 100;
+    if (ant < 0 || ant >= NANTS) ant = ANT_DIPOLE;
+    return 10.0 * log10(power_w / 100.0) + ANT_GAIN_DB[ant];
+}
+double station_db(void) { return station_db_for(g_power_w, g_ant); }
+
+const char *ant_code(int ant) { return ant >= 0 && ant < NANTS ? ANT_CODES[ant] : ANT_CODES[ANT_DIPOLE]; }
+const char *ant_name(int ant, int lang_en, int short_name)
+{
+    if (ant < 0 || ant >= NANTS) ant = ANT_DIPOLE;
+    if (short_name) return lang_en ? ANT_SHORT_EN[ant] : ANT_SHORT_HU[ant];
+    return lang_en ? ANT_EN[ant] : ANT_HU[ant];
+}
+int ant_from_code(const char *s)
+{
+    if (!s) return -1;
+    for (int i = 0; i < NANTS; i++) if (!strcmp(s, ANT_CODES[i])) return i;
+    return -1;
+}
+int power_index(int w)
+{
+    int best = 0;
+    for (int i = 1; i < NPOWERS; i++)
+        if (fabs(log((double)STATION_POWERS[i] / w)) < fabs(log((double)STATION_POWERS[best] / w))) best = i;
+    return best;
+}
+
+/* A határok egy üzemmódra és állomásra (dB). Az állomás-többlet ugyanúgy tolja
+ * el az elnyelési határokat, mint az üzemmód; a MUF fölötti „szórásos” sáv is
+ * kicsit szélesebb (nagyjából 1 %/dB, mint az üzemmódoknál). A határokat ésszerű
+ * keretek közt tartjuk, hogy QRP-vel se legyen minden zárva. */
+static void limits(int mode, double st_db, double *fair, double *poor, double *closed, double *weak)
+{
+    if (mode < 0 || mode >= NMODES) mode = MODE_SSB;
+    double off = MODE_ABS_DB[mode] + st_db;
+    double f = g_params.abs_fair + off, p = g_params.abs_poor + off, c = g_params.abs_closed + off;
+    if (f < 3.0) f = 3.0;
+    if (p < f + 6.0) p = f + 6.0;
+    if (c < p + 12.0) c = p + 12.0;
+    double w = MODE_WEAK_MUF[mode] + 0.009 * st_db;
+    if (w < 1.05) w = 1.05;
+    *fair = f; *poor = p; *closed = c; *weak = w;
+}
+
 int mode_from_name(const char *s)
 {
     if (!s) return -1;
@@ -73,23 +133,68 @@ int mode_from_name(const char *s)
     return -1;
 }
 
-int predict_grade_mode(double ratio_raw, double A, int polar_pen, int flare, int mode)
+/* Értékelés egy adott üzemmódra és állomás-többletre (dB) */
+int predict_grade_st(double ratio_raw, double A, int polar_pen, int flare, int mode, double st_db)
 {
     if (flare) return 0;
-    if (mode < 0 || mode >= NMODES) mode = MODE_SSB;
+    double fair, poor, closed, weak;
+    limits(mode, st_db, &fair, &poor, &closed, &weak);
     double ratio = ratio_raw / g_params.muf_scale;
-    double off = MODE_ABS_DB[mode];
-    int g = ratio <= 0.85 ? 3 : ratio <= 1.0 ? 2 : ratio <= MODE_WEAK_MUF[mode] ? 1 : 0;
-    if (A >= g_params.abs_closed + off) g = 0;
-    else if (A >= g_params.abs_poor + off) g -= 2;
-    else if (A >= g_params.abs_fair + off) g -= 1;
+    int g = ratio <= 0.85 ? 3 : ratio <= 1.0 ? 2 : ratio <= weak ? 1 : 0;
+    if (A >= closed) g = 0;
+    else if (A >= poor) g -= 2;
+    else if (A >= fair) g -= 1;
     g -= polar_pen;
     return g < 0 ? 0 : g > 3 ? 3 : g;
 }
 
+/* Állomás nélkül (100 W, dipól): a valódi vételek ellenőrzéséhez, ahol más
+ * állomások vételeit értékeljük */
+int predict_grade_mode(double ratio_raw, double A, int polar_pen, int flare, int mode)
+{
+    return predict_grade_st(ratio_raw, A, polar_pen, flare, mode, 0.0);
+}
+
+/* Folytonos minőség a térképhez: a fokozat (0..3, mint a táblázatban) plusz egy
+ * 0..1 közötti rész, ami azt mutatja, mennyire van messze a rosszabb fokozattól
+ * (a MUF-hoz és az elnyelési határhoz mérve, a kettő közül a szűkebb).
+ * Így fokozat <= minőség < fokozat + 1, a térkép sosem mond mást, mint a táblázat.
+ * A 3 fölötti rész a „kiváló”: kis elnyelés, jócskán a MUF alatt. */
+double predict_quality_st(double ratio_raw, double A, int polar_pen, int flare, int mode, double st_db)
+{
+    if (flare) return 0;
+    int g = predict_grade_st(ratio_raw, A, polar_pen, flare, mode, st_db);
+    double fair, poor, closed, weak;
+    limits(mode, st_db, &fair, &poor, &closed, &weak);
+    double ratio = ratio_raw / g_params.muf_scale;
+
+    double tm;                              /* a MUF felőli tartalék */
+    if (ratio <= 0.85) tm = (0.85 - ratio) / 0.2;
+    else if (ratio <= 1.0) tm = (1.0 - ratio) / 0.15;
+    else if (ratio <= weak) tm = (weak - ratio) / (weak - 1.0);
+    else tm = 1.0 - (ratio - weak) / 0.1;   /* zárva: a nyitás határán még halvány */
+
+    double ta;                              /* az elnyelés felőli tartalék */
+    if (A >= closed) ta = 0;
+    else if (A >= poor) ta = (closed - A) / (closed - poor);
+    else if (A >= fair) ta = (poor - A) / (poor - fair);
+    else ta = (fair - A) / fair;
+
+    double t = tm < ta ? tm : ta;
+    if (t < 0) t = 0;
+    if (t > 0.999) t = 0.999;
+    return g + t;
+}
+
+double predict_quality_mode(double ratio_raw, double A, int polar_pen, int flare, int mode)
+{
+    return predict_quality_st(ratio_raw, A, polar_pen, flare, mode, 0.0);
+}
+
+/* A választott üzemmóddal és a saját állomással (teljesítmény, antenna) */
 int predict_grade(double ratio_raw, double A, int polar_pen, int flare)
 {
-    return predict_grade_mode(ratio_raw, A, polar_pen, flare, g_mode);
+    return predict_grade_st(ratio_raw, A, polar_pen, flare, g_mode, station_db());
 }
 /* napkitörés hatása csak M1 (1e-5 W/m2) felett */
 #define FLARE_MIN_FLUX 1e-5
@@ -335,7 +440,8 @@ void predict_path(const IonoModel *m, const PropData *d,
     /* LUF: a legkisebb frekvencia, ahol az elnyelés még elviselhető */
     /* az elnyelés a frekvenciával csökken, ezért felezéses kereséssel */
     r->luf = 0;
-    double lufA = g_params.abs_poor + mode_abs_offset(g_mode);
+    double lfair, lufA, lclosed, lweak;
+    limits(g_mode, station_db(), &lfair, &lufA, &lclosed, &lweak);
     if (path_absorb(1.5, hop, Ihop, nh) < lufA) {
         r->luf = 1.5;
     } else if (path_absorb(30.0, hop, Ihop, nh) < lufA) {
@@ -352,6 +458,8 @@ void predict_path(const IonoModel *m, const PropData *d,
         double ratio, A;
         r->grade[b] = predict_at_freq(r, BANDS[b].f, &ratio, &A);
         r->absorb[b] = A;
+        r->qual[b] = (float)predict_quality_st(ratio, A, r->polar_pen,
+                                               r->haf_eff > 0 && BANDS[b].f < r->haf_eff, g_mode, station_db());
         if (r->haf_eff > 0 && BANDS[b].f < r->haf_eff) r->flare = 1;
     }
     #undef PATH_PT
