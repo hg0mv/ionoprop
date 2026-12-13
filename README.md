@@ -10,6 +10,11 @@ advice for 15 target areas (plus any you add), from 160 m up to 6 m.
 It runs on Linux (including Raspberry Pi), Windows and Android, and is
 free, with no ads and no registration.
 
+**How IonoProp is made:** HG0MV designs the program and tests it. Much of the
+code is written by an AI coding assistant (Anthropic's Claude) under his direction; the
+commits show it as co-author. Every change is checked. The full source is here under the GPLv3, so anyone can review
+it.
+
 ## What it downloads
 
 | Data | Source | Refresh |
