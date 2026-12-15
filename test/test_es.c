@@ -19,6 +19,8 @@
 #include "../src/alerts.h"
 #include "../src/meteor.h"
 #include "../src/i18n.h"
+#include "../src/outlook.h"
+#include "../src/fetch.h"
 
 static int fails = 0;
 #define CHECK(cond) do { if (!(cond)) { printf("HIBA %s:%d: %s\n", __FILE__, __LINE__, #cond); fails++; } } while (0)
@@ -312,6 +314,61 @@ int main(void)
         CHECK(strstr(spots_filter_label(fl, sizeof fl), "15 dB") != NULL);
         spots_filter_set(SPOT_SNR_ALL);
         spots_free(&ss);
+    }
+
+    /* NOAA 3 napos előrejelzés: feldolgozás, szöveg, riasztás */
+    {
+        char *t = read_file("test/data/swpc_daypre.txt", NULL);
+        CHECK(t != NULL);
+        SolarData so;
+        memset(&so, 0, sizeof so);
+        CHECK(t && parse_swpc_outlook(t, &so) == 0);
+        CHECK(so.outlook.valid);
+        CHECK(so.outlook.issued == parse_iso_time("2026-12-01T22:00:00"));
+        CHECK(so.outlook.day[0] == parse_iso_time("2026-12-02T00:00:00"));
+        CHECK(so.outlook.day[2] == parse_iso_time("2026-12-04T00:00:00"));
+        CHECK(fabs(so.outlook.f107[1] - 110) < 1e-9);
+        CHECK(so.outlook.ap[2] == 25);
+        CHECK(so.outlook.mid_minor[2] == 30 && so.outlook.mid_major[2] == 10);
+        CHECK(so.outlook.hi_major[2] == 65);
+        CHECK(so.outlook.flare_m[0] == 5 && so.outlook.flare_x[0] == 1 && so.outlook.proton[2] == 1);
+        CHECK(parse_swpc_outlook("szemét", &so) != 0 && !so.outlook.valid);
+        CHECK(parse_swpc_outlook(t, &so) == 0);
+        so.sfi = 114; so.sfi_90day = 108;
+
+        time_t d3 = parse_iso_time("2026-12-03T12:00:00");
+        char b[2400];
+        g_lang = LANG_HU;
+        CHECK(outlook_usable(&so, d3));
+        CHECK(!outlook_usable(&so, parse_iso_time("2026-12-05T01:00:00")));
+        time_t sday;
+        CHECK(outlook_storm_max(&so, d3, 47.7, &sday) == 40 && sday == so.outlook.day[2]);
+        CHECK(outlook_storm_max(&so, d3, 65.0, NULL) == 85);          /* magas szélesség */
+        outlook_text(&so, d3, 47.7, b, sizeof b);
+        CHECK(strstr(b, "december 1-jei") != NULL);
+        CHECK(strstr(b, "December 4-én nyugtalan") != NULL);
+        CHECK(strstr(b, "30% az esélye a kisebb viharnak") != NULL);
+        CHECK(strstr(b, "110 körül") != NULL);
+        outlook_short(&so, d3, 47.7, b, sizeof b);
+        CHECK(strstr(b, "vihar 40% (dec. 4.)") != NULL);
+        g_lang = LANG_EN;
+        outlook_text(&so, d3, 47.7, b, sizeof b);
+        CHECK(strstr(b, "On December 4") != NULL);
+        g_lang = LANG_HU;
+
+        /* több nap, felsorolás: "December 3-án és 4-én ... 20%, illetve 30%" */
+        so.outlook.mid_minor[1] = 20;
+        outlook_text(&so, d3, 47.7, b, sizeof b);
+        CHECK(strstr(b, "December 3-án és 4-én") != NULL);
+        CHECK(strstr(b, "20%, illetve 30%") != NULL);
+
+        /* riasztás: holnap 40% -> szól, kulcs a napra */
+        so.outlook.mid_minor[1] = 5;
+        Alert al[ALERT_MAX];
+        int na = alerts_add_storm(al, 0, ALERT_MAX, d3, &so, 47.7);
+        CHECK(na == 1 && !strcmp(al[0].key, "gs:20261204"));
+        CHECK(alerts_add_storm(al, 0, ALERT_MAX, parse_iso_time("2026-12-02T12:00:00"), &so, 47.7) == 0);   /* 2 nap múlva: még nem */
+        free(t);
     }
 
     if (fails) { printf("Es / Kp: %d hiba\n", fails); return 1; }

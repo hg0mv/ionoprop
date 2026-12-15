@@ -36,7 +36,19 @@ typedef struct {
     uint8_t qual[COV_NY][COV_NX][NBANDS];    /* QTH -> pont: minőség 0..4, x COV_QSCALE */
     time_t layer_t, cover_t;               /* mikorra számoltuk */
     int    cover_valid;
+    /* nézet: nagyítás (1 = a teljes térkép) és a középpont; 0 = alap */
+    double zoom, vlat, vlon;
 } MapView;
+
+#define MAP_ZOOM_MAX  8.0
+
+/* Nagyítás a képernyő (sx, sy) pontja körül (f > 1: be, f < 1: ki) */
+void map_zoom_at(MapView *mv, int sx, int sy, double f);
+/* Mozgatás képernyőpontokkal (húzás) */
+void map_pan(MapView *mv, double dx, double dy);
+/* Vissza a teljes térképre */
+void map_reset_view(MapView *mv);
+double map_zoom(const MapView *mv);
 
 /* Rácsértékek számítása a modell aktuális idejére (m->t).
  * with_coverage: a sávonkénti lefedettséget is (lassabb, 12 600 útvonal). */

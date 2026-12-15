@@ -93,6 +93,15 @@ JNIEXPORT jint JNICALL FN(nLoadKpForecast)(JNIEnv *env, jclass cls, jlong h, jby
     return r;
 }
 
+JNIEXPORT jint JNICALL FN(nLoadOutlook)(JNIEnv *env, jclass cls, jlong h, jbyteArray txt)
+{
+    (void)cls;
+    char *s = bytes_to_cstr(env, txt);
+    int r = s ? ac_load_outlook(H(h), s) : 0;
+    free(s);
+    return r;
+}
+
 JNIEXPORT void JNICALL FN(nSetLang)(JNIEnv *env, jclass cls, jlong h, jint lang)
 {
     (void)env; (void)cls;

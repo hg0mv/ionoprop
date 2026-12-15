@@ -1,5 +1,5 @@
-﻿IonoProp 1.0 – Windows-változat
-================================
+﻿IonoProp 1.0.1 – Windows-változat
+=================================
 
 Ionoszféra-térkép és sávjavaslat rádióamatőröknek.
 Valós ionoszonda- és napadatokból megmutatja, melyik KF sáv merre van
@@ -26,7 +26,8 @@ mindenképp” gombra.
 
 HASZNÁLAT
 ---------
-  ← →  vagy egérgörgő   idő: -1 / +1 óra (24 órát előre)
+  ← →  vagy egérgörgő   idő: -1 / +1 óra (24 órát előre);
+                        a görgő a térkép fölött nagyít
   ↑ ↓                   célterület kijelölése
   M / F                 MUF- / foF2-térkép
   1 … 9, 0, -, =        sávtérkép: 160, 80, 60, 40, 30, 20, 17, 15,
@@ -50,12 +51,18 @@ HASZNÁLAT
   A                     riasztás sávnyitáskor ki/be
   N                     nyelv: magyar / angol (English)
   F11                   teljes képernyő be/ki (Esc: kilépés belőle)
+  Ctrl + / Ctrl -       nagyítás / kicsinyítés (Ctrl 0: alapméret)
   K                     távolság: km / mérföld
   ?                     magyarázatok: mit jelentenek az értékek
                         (vagy kattintás a fejlécben a ? gombra)
+  E                     terjedés és napaktivitás: a NOAA 3 napos
+                        előrejelzése szövegesen (vagy kattintás a
+                        „3 nap: …” sorra a Napaktivitás alatt)
   R                     adatok frissítése most
   Q, Esc                kilépés
   kattintás a térképen  új célpont azon a helyen
+  görgő a térképen      nagyítás (legfeljebb ×8); húzással mozgatás,
+                        dupla kattintás: vissza a teljes térképre
 
 A program 15 percenként magától frissít.
 
@@ -85,7 +92,8 @@ MUF, foF2, 40, 20, 15 és 10 m között).
 NAGYÍTOTT KIJELZŐ
 -----------------
 Ha a Windowsban 125% vagy 150% a nagyítás, a program magától követi,
-a betűk élesek maradnak.
+a betűk élesek maradnak. Ha még így is kicsik vagy nagyok a betűk:
+Ctrl + nagyít, Ctrl - kicsinyít, Ctrl 0 visszaáll. A program megjegyzi.
 
 RÁDIÓVEZÉRLÉS (FT-891)
 ----------------------

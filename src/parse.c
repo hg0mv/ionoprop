@@ -268,3 +268,96 @@ int parse_swpc_xray(const char *json, SolarData *sd)
     xray_flux_class(sd->xray_flux, sd->xray_class, sizeof sd->xray_class);
     return 0;
 }
+
+/* ---------- NOAA 3 napos előrejelzés (szöveg) ---------- */
+
+static int month_num(const char *m)
+{
+    static const char *const mn[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    for (int i = 0; i < 12; i++) if (!strncmp(m, mn[i], 3)) return i + 1;
+    return 0;
+}
+
+/* "2026 Dec 02" -> UTC 0 óra; a mutató a dátum után áll */
+static time_t ymd_text(const char **pp)
+{
+    int y, d, n = 0;
+    char m[8];
+    if (sscanf(*pp, " %d %3s %d%n", &y, m, &d, &n) != 3 || !month_num(m)) return 0;
+    *pp += n;
+    return (time_t)(days_from_civil(y, month_num(m), d) * 86400L);
+}
+
+/* egy sor három egész száma a címke után */
+static int three_ints(const char *line, int v[3])
+{
+    const char *p = line;
+    while (*p && *p != ' ' && *p != '\t') p++;      /* a címke */
+    return sscanf(p, "%d %d %d", &v[0], &v[1], &v[2]) == 3 ? 0 : -1;
+}
+
+int parse_swpc_outlook(const char *txt, SolarData *sd)
+{
+    if (!txt || !sd) return -1;
+    memset(&sd->outlook, 0, sizeof sd->outlook);
+    int got_dates = 0, got_flux = 0, got_prob = 0, want_flux = 0;
+    const char *p = txt;
+    while (*p) {
+        const char *e = strchr(p, '\n');
+        size_t n = e ? (size_t)(e - p) : strlen(p);
+        char ln[256];
+        if (n >= sizeof ln) n = sizeof ln - 1;
+        memcpy(ln, p, n);
+        ln[n] = '\0';
+        if (n && ln[n - 1] == '\r') ln[n - 1] = '\0';
+        p = e ? e + 1 : p + n;
+        if (ln[0] == '#' || !ln[0]) continue;
+
+        int v[3];
+        if (!strncmp(ln, ":Issued:", 8)) {
+            const char *q = ln + 8;
+            time_t t = ymd_text(&q);
+            int hhmm = 0;
+            if (t && sscanf(q, " %d", &hhmm) == 1) t += (hhmm / 100) * 3600 + (hhmm % 100) * 60;
+            sd->outlook.issued = t;
+        } else if (!strncmp(ln, ":Prediction_dates:", 18)) {
+            const char *q = ln + 18;
+            got_dates = 1;
+            for (int i = 0; i < 3; i++)
+                if (!(sd->outlook.day[i] = ymd_text(&q))) got_dates = 0;
+        } else if (!strncmp(ln, ":10cm_flux:", 11)) {
+            want_flux = 1;
+        } else if (want_flux) {
+            want_flux = 0;
+            double f[3];
+            if (sscanf(ln, "%lf %lf %lf", &f[0], &f[1], &f[2]) == 3) {
+                for (int i = 0; i < 3; i++) sd->outlook.f107[i] = f[i];
+                got_flux = 1;
+            }
+        } else if (!strncmp(ln, "A_Planetary", 11) && !three_ints(ln, v)) {
+            memcpy(sd->outlook.ap, v, sizeof v);
+        } else if (!strncmp(ln, "Mid/Active", 10) && !three_ints(ln, v)) {
+            memcpy(sd->outlook.mid_active, v, sizeof v); got_prob = 1;
+        } else if (!strncmp(ln, "Mid/Minor_Storm", 15) && !three_ints(ln, v)) {
+            memcpy(sd->outlook.mid_minor, v, sizeof v);
+        } else if (!strncmp(ln, "Mid/Major-Severe_Storm", 22) && !three_ints(ln, v)) {
+            memcpy(sd->outlook.mid_major, v, sizeof v);
+        } else if (!strncmp(ln, "High/Active", 11) && !three_ints(ln, v)) {
+            memcpy(sd->outlook.hi_active, v, sizeof v);
+        } else if (!strncmp(ln, "High/Minor_Storm", 16) && !three_ints(ln, v)) {
+            memcpy(sd->outlook.hi_minor, v, sizeof v);
+        } else if (!strncmp(ln, "High/Major-Severe_Storm", 23) && !three_ints(ln, v)) {
+            memcpy(sd->outlook.hi_major, v, sizeof v);
+        } else if (!strncmp(ln, "Class_M", 7) && !three_ints(ln, v)) {
+            memcpy(sd->outlook.flare_m, v, sizeof v);
+        } else if (!strncmp(ln, "Class_X", 7) && !three_ints(ln, v)) {
+            memcpy(sd->outlook.flare_x, v, sizeof v);
+        } else if (!strncmp(ln, "Proton", 6) && !three_ints(ln, v)) {
+            memcpy(sd->outlook.proton, v, sizeof v);
+        }
+    }
+    if (!got_dates || !got_flux || !got_prob) return -1;
+    sd->outlook.valid = 1;
+    return 0;
+}

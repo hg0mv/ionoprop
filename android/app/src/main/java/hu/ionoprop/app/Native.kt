@@ -15,6 +15,7 @@ object Native {
     @JvmStatic external fun nSetLocator(h: Long, loc: String): Int
     @JvmStatic external fun nLoad(h: Long, stations: ByteArray?, f107: ByteArray?, kp: ByteArray?, xray: ByteArray?): Int
     @JvmStatic external fun nLoadKpForecast(h: Long, json: ByteArray?): Int
+    @JvmStatic external fun nLoadOutlook(h: Long, txt: ByteArray?): Int
     @JvmStatic external fun nSetMode(h: Long, mode: Int)
     @JvmStatic external fun nSetLang(h: Long, lang: Int)
     @JvmStatic external fun nSetAlerts(h: Long, on: Boolean)

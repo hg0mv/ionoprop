@@ -20,6 +20,9 @@ int parse_swpc_f107(const char *json, SolarData *sd);
 int parse_swpc_kp(const char *json, SolarData *sd);
 /* Kp-előrejelzés (3 órás szakaszok) a sd->kpf tömbökbe */
 int parse_swpc_kp_forecast(const char *json, SolarData *sd);
+/* NOAA 3 napos előrejelzés (szöveges: 3-day-solar-geomag-predictions.txt)
+ * -> sd->outlook. Visszatérés: 0 = rendben, -1 = hiba */
+int parse_swpc_outlook(const char *txt, SolarData *sd);
 int parse_swpc_xray(const char *json, SolarData *sd);
 
 /* Röntgenfluxus (W/m^2) -> fler-osztály, pl. 2.4e-6 -> "C2.4" */

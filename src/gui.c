@@ -44,8 +44,9 @@
 #include "compat.h"
 #include "alerts.h"
 #include "meteor.h"
+#include "outlook.h"
 
-#define VERSION "1.0"
+#define VERSION "1.0.1"
 #define DEFAULT_LOCATOR "JN97mm"
 #define RELOAD_SEC (15 * 60)
 
@@ -151,6 +152,13 @@ typedef struct {
     Rect       r_help;         /* fejléc: "?" (magyarázatok) */
     Rect       r_help_box;     /* a magyarázat-ablak */
     int        show_help;
+    int        show_outlook;   /* a 3 napos NOAA-összefoglaló látszik */
+    /* térkép: húzás (mozgatás) és dupla kattintás (vissza a teljes térképre) */
+    int        drag, drag_moved, drag_x0, drag_y0, drag_lx, drag_ly;
+    long long  last_click_ms;
+    int        last_cx, last_cy;
+    Rect       r_zoom;         /* a nagyítás jelzése a térkép sarkában (kattintásra vissza) */
+    Rect       r_outlook;      /* a „3 nap: ...” sor a Napaktivitás alatt */
 
     /* rádió (CAT) */
     Rig       *rig;
@@ -162,6 +170,21 @@ typedef struct {
 static App app;   /* nagy, ezért statikus */
 
 /* ---------- segédfüggvények ---------- */
+
+/* ezredmásodperc (a dupla kattintáshoz) */
+#ifdef _WIN32
+#include <windows.h>
+#endif
+static long long now_ms(void)
+{
+#ifdef _WIN32
+    return (long long)GetTickCount64();
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+#endif
+}
 
 static int in_rect(const Rect *r, int x, int y)
 {
@@ -215,6 +238,7 @@ static void check_alerts(App *a)
     Alert cur[ALERT_MAX], nw[ALERT_MAX];
     int n = alerts_collect(a->tg, a->res, a->nt, a->n_default, a->n_custom, &es, cur, ALERT_MAX);
     n = alerts_add_meteor(cur, n, ALERT_MAX, a->now, a->qlat, a->qlon);
+    if (a->data.have_outlook) n = alerts_add_storm(cur, n, ALERT_MAX, a->now, &a->data.solar, a->qlat);
     int k = alerts_new(cur, n, a->now, NULL, nw, ALERT_MAX);
     if (k <= 0) return;
     alerts_join(nw, k, a->alert_text, sizeof a->alert_text);
@@ -643,7 +667,7 @@ static void draw_side(App *a)
     const PropData *d = &a->data;
 
     /* --- napaktivitás --- */
-    panel(c, (Rect){ r.x + 4, y - 4, r.w - 10, 88 });
+    panel(c, (Rect){ r.x + 4, y - 4, r.w - 10, 107 });
     cv_text(c, x, y, 14, FONT_BOLD, C_HEAD, TR("Napaktivitás", "Solar activity"));
     y += 22;
     if (d->have_sfi) {
@@ -674,6 +698,18 @@ static void draw_side(App *a)
         cv_text(c, xx, y, 13, FONT_NORMAL, C_DIM,
                 k == 'X' ? TR("  erős napkitörés!", "  strong flare!") : k == 'M' ? TR("  napkitörés", "  flare") : TR("  nyugodt", "  quiet"));
     } else cv_text(c, x, y, 13, FONT_NORMAL, C_DIM, TR("Röntgen: nincs adat", "X-ray: no data"));
+    y += 19;
+    /* NOAA 3 napos előrejelzés egy sorban; kattintásra a teljes összefoglaló */
+    a->r_outlook = (Rect){ 0, 0, 0, 0 };
+    if (d->have_outlook) {
+        time_t now = time(NULL);
+        outlook_short(&d->solar, now, a->qlat, s, sizeof s);
+        int st = outlook_storm_max(&d->solar, now, a->qlat, NULL);
+        Color col = !outlook_usable(&d->solar, now) ? C_DIM : st >= 50 ? C_BAD : st >= 25 ? C_WARN : C_TEXT;
+        int tw = text_fit(c, x, y, 13, FONT_NORMAL, col, s, w - 22);
+        cv_text(c, x + tw + 6, y, 13, FONT_BOLD, C_ACCENT, "»");
+        a->r_outlook = (Rect){ x - 2, y - 2, tw + 22, 19 };
+    } else cv_text(c, x, y, 13, FONT_NORMAL, C_DIM, TR("3 napos előrejelzés: nincs adat", "3-day forecast: no data"));
     y += 30;
 
     /* --- rétegek --- */
@@ -1297,6 +1333,68 @@ static void draw_help(App *a)
     a->r_help_box = r;
 }
 
+/* terjedési és napaktivitási összefoglaló (NOAA, 3 nap): szöveg + napi táblázat */
+static void draw_outlook(App *a)
+{
+    if (!a->show_outlook) return;
+    Canvas *c = &a->cv;
+    const SolarData *sd = &a->data.solar;
+    time_t now = time(NULL);
+    Rect r = { 16, TOP_H + 12, a->r_btn.w - 32, a->r_fc.y + a->r_fc.h - TOP_H - 24 };
+    cv_blend_rect(c, r.x, r.y, r.w, r.h, 0x0b121a, 242);
+    cv_rect(c, r.x, r.y, r.w, r.h, C_ACCENT);
+    int x = r.x + 18, y = r.y + 12, w = r.w - 36;
+    int tx = x + cv_text(c, x, y, 15, FONT_BOLD, C_HEAD, TR("Terjedés és napaktivitás – NOAA, 3 nap", "Propagation and solar activity – NOAA, 3 days")) + 14;
+    cv_text(c, tx, y + 3, 11, FONT_NORMAL, C_DIM, TR("(kattints vagy e a bezáráshoz)", "(click or e to close)"));
+    y += 30;
+    static char txt[2400];
+    if (a->data.have_outlook) outlook_text(sd, now, a->qlat, txt, sizeof txt);
+    else snprintf(txt, sizeof txt, "%s", TR("Nincs adat: a NOAA előrejelzését még nem sikerült letölteni.",
+                                            "No data: the NOAA forecast could not be downloaded yet."));
+    y = draw_wrapped(c, x, y, w, 14, FONT_NORMAL, C_TEXT, txt, 20);
+    if (!a->data.have_outlook || !sd->outlook.valid) return;
+
+    /* napi táblázat */
+    y += 14;
+    int hi = fabs(a->qlat) >= 58.0;
+    const char *hd[] = { TR("nap (UTC)", "day (UTC)"), "SFI", "Ap", TR("aktív", "active"),
+                         TR("kisebb vihar", "minor storm"), TR("erős vihar", "major storm"),
+                         TR("M-fler", "M flare"), TR("X-fler", "X flare") };
+    int cw[8] = { 120, 60, 50, 70, 105, 95, 75, 70 };
+    int xx = x;
+    for (int k = 0; k < 8; k++) { cv_text(c, xx, y, 12, FONT_BOLD, C_DIM, hd[k]); xx += cw[k]; }
+    y += 19;
+    for (int i = 0; i < 3; i++) {
+        int past = sd->outlook.day[i] + 86400 <= now;
+        Color tc = past ? C_DIM : C_TEXT;
+        char b[32];
+        struct tm *g = gmtime(&sd->outlook.day[i]);
+        xx = x;
+        if (g) strftime(b, sizeof b, "%Y-%m-%d", g); else b[0] = '\0';
+        cv_text(c, xx, y, 13, FONT_NORMAL, tc, b); xx += cw[0];
+        snprintf(b, sizeof b, "%.0f", sd->outlook.f107[i]); cv_text(c, xx, y, 13, FONT_NORMAL, tc, b); xx += cw[1];
+        snprintf(b, sizeof b, "%d", sd->outlook.ap[i]); cv_text(c, xx, y, 13, FONT_NORMAL, tc, b); xx += cw[2];
+        int v[5] = { hi ? sd->outlook.hi_active[i] : sd->outlook.mid_active[i],
+                     hi ? sd->outlook.hi_minor[i] : sd->outlook.mid_minor[i],
+                     hi ? sd->outlook.hi_major[i] : sd->outlook.mid_major[i],
+                     sd->outlook.flare_m[i], sd->outlook.flare_x[i] };
+        for (int k = 0; k < 5; k++) {
+            int warn = k == 0 ? 40 : k == 3 ? 30 : 15, bad = k == 0 ? 70 : k == 3 ? 60 : 40;
+            Color col = past ? C_DIM : v[k] >= bad ? C_BAD : v[k] >= warn ? C_WARN : C_TEXT;
+            snprintf(b, sizeof b, "%d%%", v[k]);
+            cv_text(c, xx, y, 13, k == 1 || k == 2 ? FONT_BOLD : FONT_NORMAL, col, b);
+            xx += cw[3 + k];
+        }
+        y += 19;
+    }
+    y += 6;
+    char note[200];
+    snprintf(note, sizeof note, TR("Viharesélyek: %s. Forrás: NOAA SWPC, 3-day-solar-geomag-predictions (naponta 22:00 UTC körül frissül).",
+                                   "Storm chances: %s. Source: NOAA SWPC, 3-day-solar-geomag-predictions (updated daily around 22:00 UTC)."),
+             hi ? TR("magas szélesség", "high latitude") : TR("közepes szélesség", "middle latitude"));
+    draw_wrapped(c, x, y, w, 11, FONT_NORMAL, C_DIM, note, 15);
+}
+
 static void render(App *a)
 {
     Canvas *c = &a->cv;
@@ -1313,12 +1411,25 @@ static void render(App *a)
     cv_blend_rect(c, a->map.x + a->map.w - tw - 22, a->map.y + 8, tw + 14, 24, 0x000000, 150);
     cv_text(c, a->map.x + a->map.w - tw - 15, a->map.y + 12, 13, FONT_BOLD, C_HEAD, s);
 
+    /* nagyítás jelzése a bal felső sarokban; kattintásra vissza a teljes térképre */
+    a->r_zoom = (Rect){ 0, 0, 0, 0 };
+    if (map_zoom(&a->map) > 1.0) {
+        char zs[96];
+        snprintf(zs, sizeof zs, TR("×%.1f  ·  dupla kattintás: teljes térkép  ↺", "×%.1f  ·  double-click: whole map  ↺"),
+                 map_zoom(&a->map));
+        int zw = text_width(12, FONT_NORMAL, zs);
+        cv_blend_rect(c, a->map.x + 8, a->map.y + 8, zw + 14, 22, 0x000000, 150);
+        cv_text(c, a->map.x + 15, a->map.y + 11, 12, FONT_NORMAL, C_TEXT, zs);
+        a->r_zoom = (Rect){ a->map.x + 8, a->map.y + 8, zw + 14, 22 };
+    }
+
     draw_spots(a);
     draw_alert(a);
     draw_buttons(a);
     draw_forecast(a);
     draw_side(a);
     draw_help(a);
+    draw_outlook(a);
     if (a->editing) draw_edit(a);
 }
 
@@ -1364,6 +1475,8 @@ static int on_key(App *a, int k)
     case 'l': case 'L': start_edit(a); return 1;
     case K_F11: plat_set_fullscreen(!plat_fullscreen()); return 1;
     case K_ESC:
+        /* előbb a nyitott magyarázat / összefoglaló zárul be */
+        if (a->show_help || a->show_outlook) { a->show_help = a->show_outlook = 0; return 1; }
         /* teljes képernyőn az Esc csak kilép belőle, nem zárja be a programot */
         if (plat_fullscreen()) { plat_set_fullscreen(0); return 1; }
         return -1;
@@ -1381,7 +1494,8 @@ static int on_key(App *a, int k)
     case 'O': step_ant(a, -1); return 1;
     case 'a': case 'A': set_alerts(a, !a->alerts_on); return 1;
     case 'n': case 'N': set_lang(a, g_lang == LANG_HU ? LANG_EN : LANG_HU); return 1;
-    case '?': a->show_help = !a->show_help; return 1;
+    case '?': a->show_help = !a->show_help; a->show_outlook = 0; return 1;
+    case 'e': case 'E': a->show_outlook = !a->show_outlook; a->show_help = 0; return 1;
     case 'k': case 'K':
         units_set(!g_units_mi);
         snprintf(a->status, sizeof a->status, "%s", g_units_mi ? TR("Távolság mérföldben", "Distances in miles")
@@ -1418,7 +1532,13 @@ static int on_key(App *a, int k)
 
 static int on_click(App *a, int x, int y, int button)
 {
-    if (button == 4) { set_toff(a, a->toff - 1); return 1; }   /* görgő */
+    /* görgő: a térkép fölött nagyít a mutató helyére, máshol az időt lépteti */
+    if ((button == 4 || button == 5) && !a->show_help && !a->show_outlook &&
+        x >= a->map.x && y >= a->map.y && x < a->map.x + a->map.w && y < a->map.y + a->map.h) {
+        map_zoom_at(&a->map, x, y, button == 4 ? 1.25 : 1 / 1.25);
+        return 1;
+    }
+    if (button == 4) { set_toff(a, a->toff - 1); return 1; }
     if (button == 5) { set_toff(a, a->toff + 1); return 1; }
     if (button == 3) {                                         /* jobb gomb: rádió a sávra */
         if (in_rect(&a->r_power, x, y)) { step_power(a, -1); return 1; }   /* visszafelé */
@@ -1438,6 +1558,8 @@ static int on_click(App *a, int x, int y, int button)
     if (button != 1) return 0;
     if (a->r_alert_box.w && in_rect(&a->r_alert_box, x, y)) { a->alert_text[0] = '\0'; return 1; }
     if (a->show_help) { a->show_help = 0; return 1; }       /* bármilyen kattintás bezárja */
+    if (a->show_outlook) { a->show_outlook = 0; return 1; }
+    if (a->r_outlook.w && in_rect(&a->r_outlook, x, y)) { a->show_outlook = 1; return 1; }
     if (in_rect(&a->r_help, x, y)) { a->show_help = 1; return 1; }
     if (in_rect(&a->r_alerts, x, y)) { set_alerts(a, !a->alerts_on); return 1; }
     if (in_rect(&a->r_qth, x, y)) { start_edit(a); return 1; }
@@ -1460,12 +1582,16 @@ static int on_click(App *a, int x, int y, int button)
         }
         return 1;
     }
+    if (a->r_zoom.w && in_rect(&a->r_zoom, x, y)) { map_reset_view(&a->map); return 1; }
     double lat, lon;
     if (screen_to_map(&a->map, x, y, &lat, &lon) == 0) {
-        set_custom_target(a, lat, lon);
-        predict_path(&a->model, &a->data, a->qlat, a->qlon, &a->tg[a->sel], &a->res[a->sel]);
-        set_sel(a, a->sel);
-        return 1;
+        /* a térképen: lenyomáskor még nem tudjuk, kattintás vagy húzás lesz;
+         * a felengedés dönt (lásd on_release) */
+        a->drag = 1;
+        a->drag_moved = 0;
+        a->drag_x0 = a->drag_lx = x;
+        a->drag_y0 = a->drag_ly = y;
+        return 0;
     }
     if (in_rect(&a->r_rows, x, y) && a->row_h > 0) {
         set_sel(a, (y - a->r_rows.y) / a->row_h);
@@ -1476,6 +1602,44 @@ static int on_click(App *a, int x, int y, int button)
         return 1;
     }
     return 0;
+}
+
+/* húzás a térképen: mozgatás (ha nagyítva van) */
+static int on_motion(App *a, int x, int y)
+{
+    if (!a->drag) return 0;
+    if (!a->drag_moved && abs(x - a->drag_x0) + abs(y - a->drag_y0) < 5) return 0;
+    a->drag_moved = 1;
+    int r = 0;
+    if (map_zoom(&a->map) > 1.0) { map_pan(&a->map, x - a->drag_lx, y - a->drag_ly); r = 1; }
+    a->drag_lx = x;
+    a->drag_ly = y;
+    return r;
+}
+
+/* felengedés: ha nem húzás volt, kattintás a térképen (új cél), dupla
+ * kattintásra vissza a teljes térképre */
+static int on_release(App *a, int x, int y, int button)
+{
+    if (button != 1 || !a->drag) return 0;
+    a->drag = 0;
+    if (a->drag_moved) return 1;
+    long long t = now_ms();
+    int dbl = t - a->last_click_ms < 400 && abs(x - a->last_cx) + abs(y - a->last_cy) < 8;
+    a->last_click_ms = dbl ? 0 : t;
+    a->last_cx = x;
+    a->last_cy = y;
+    if (dbl) {
+        if (map_zoom(&a->map) > 1.0) map_reset_view(&a->map);
+        else map_zoom_at(&a->map, x, y, 3.0);            /* teljes térképen: ráközelít */
+        return 1;
+    }
+    double lat, lon;
+    if (screen_to_map(&a->map, a->drag_x0, a->drag_y0, &lat, &lon) != 0) return 0;
+    set_custom_target(a, lat, lon);
+    predict_path(&a->model, &a->data, a->qlat, a->qlon, &a->tg[a->sel], &a->res[a->sel]);
+    set_sel(a, a->sel);
+    return 1;
 }
 
 /* ---------- indítás ---------- */
@@ -1498,7 +1662,8 @@ static void usage(const char *p)
     printf("Billentyűk: ←/→ idő, ↑/↓ cél, m MUF, f foF2, 1-9 0 - = c sávok, u üzemmód,\n"
            "            t új célterület, s kijelölt pont mentése, Delete saját cél törlése,\n"
            "            h hosszú út, x rádió, n nyelv (HU/EN), a riasztás, p spotok,\n"
-           "            k km/mérföld, ? magyarázatok, r frissítés, F11 teljes képernyő, q kilépés\n");
+           "            k km/mérföld, ? magyarázatok, r frissítés, F11 teljes képernyő, q kilépés,\n"
+           "            Ctrl + / Ctrl - nagyítás, Ctrl 0 vissza\n");
 }
 
 int main(int argc, char **argv)
@@ -1650,11 +1815,17 @@ int main(int argc, char **argv)
                 if (a->editing) break;              /* szerkesztés közben nincs kattintás */
                 r = on_click(a, ev.x, ev.y, ev.button);
                 break;
+            case EV_MOTION:
+                if (!a->editing) r = on_motion(a, ev.x, ev.y);
+                break;
+            case EV_RELEASE:
+                if (!a->editing) r = on_release(a, ev.x, ev.y, ev.button);
+                break;
             case EV_QUIT:
                 running = 0;
                 break;
             }
-            if (ev.type == EV_KEY || ev.type == EV_CLICK) last_input = time(NULL);
+            if (ev.type == EV_KEY || ev.type == EV_CLICK || ev.type == EV_MOTION) last_input = time(NULL);
             if (r == -1) running = 0;
             if (r == 2) {   /* frissítés: előbb jelezzük, aztán letöltünk */
                 snprintf(a->status, sizeof a->status, "%s", TR("Frissítés...", "Refreshing..."));

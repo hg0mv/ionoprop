@@ -1,4 +1,4 @@
-# IonoProp 1.0 – ionoszféra-térkép, sávjavaslat, ellenőrzés valódi vételekkel
+# IonoProp 1.0.1 – ionoszféra-térkép, sávjavaslat, ellenőrzés valódi vételekkel
 
 *English: [README.md](README.md)*
 
@@ -16,6 +16,7 @@ megmondja, hol érdemes rádiózni.
 | Kp-index (1 perces becslés) | NOAA SWPC | 5 percenként |
 | Röntgenfluxus, fler-osztály (GOES, 0,1–0,8 nm) | NOAA SWPC | 5 percenként |
 | Kp-előrejelzés (3 nap, 3 órás szakaszok) | NOAA SWPC | óránként |
+| 3 napos előrejelzés: napfluxus, viharok és flerek esélye | NOAA SWPC (3-day-solar-geomag-predictions) | 3 óránként |
 
 A letöltött fájlok a `~/.cache/ionoprop/` könyvtárba kerülnek. Ha a fájl
 még friss, a program nem tölti le újra (a KC2G kéri, hogy ne terheljük a
@@ -25,7 +26,7 @@ szerverét). Ha a letöltés nem sikerül, a régi adatot használja.
 
 ```
 sudo apt install build-essential libcurl4-openssl-dev libx11-dev libfreetype-dev \
-                 libmosquitto-dev fonts-dejavu-core
+                 libmosquitto-dev fonts-dejavu-core libxrandr-dev
 make             # mindkét program: ionoprop és ionoprop-gui
 make test        # tesztek mintaadatokon, internet nélkül
 make install     # ~/.local/bin alá másolja, menüpontot és ikont is tesz (nem kötelező)
@@ -44,7 +45,7 @@ lehet belőle, mint régen a HamClock. A fordítás ugyanaz, mint Ubuntun:
 
 ```
 sudo apt install build-essential libcurl4-openssl-dev libx11-dev libfreetype-dev \
-                 libmosquitto-dev fonts-dejavu-core
+                 libmosquitto-dev fonts-dejavu-core libxrandr-dev
 make
 make autostart   # telepít, és bejelentkezéskor teljes képernyőn indul
 ```
@@ -76,7 +77,7 @@ Linuxon fordítható Windowsra (keresztfordítás), MinGW-w64-gyel:
 ```
 sudo apt install mingw-w64 zip
 make windows     # win/IonoProp.exe és win/ionoprop-cli.exe
-make win-zip     # win/IonoProp-1.0-windows.zip (a két program + OLVASSEL.txt + README.txt)
+make win-zip     # win/IonoProp-1.0.1-windows.zip (a két program + OLVASSEL.txt + README.txt)
 ```
 
 Mindkét `.exe` egyetlen fájl, külön DLL és telepítés nem kell hozzájuk
@@ -126,6 +127,14 @@ működik, ilyenkor az az egy futás azzal a lokátorral megy (nem menti el).
   24 órás előrejelzés alján külön sorban látszik; 1,5 óránál későbbre ezzel
   számol a sarki zavarnál, és ha a mostaninál erősebb vihar várható, a
   közepes és magas szélességen átmenő utak MUF-ját csökkenti.
+- **Terjedés és napaktivitás, 3 nap:** a „Napaktivitás” alatt egy sor, pl.
+  „3 nap: SFI 110 · vihar 40% (dec. 4.) · M-fler 5%” (25% fölötti
+  viharesélynél sárga, 50% fölött piros). Rá kattintva (vagy `e`) a program
+  a NOAA napi előrejelzéséből megírja az összefoglalót: mennyi lesz a
+  napfluxus a 90 napos átlaghoz képest, mely napokon mekkora a geomágneses
+  vihar esélye (a QTH-hoz illő közepes vagy magas szélességen), mennyi az
+  M- és X-osztályú fler esélye, és mit jelent ez a rádiózásra. Alatta napi
+  táblázat. Ha ma vagy holnap legalább 30% a vihar esélye, riasztás is jön.
 - **Sávok:** 160 m-től 10 m-ig, plusz a 11 m (27 MHz, CB / „freeband”),
   a 8 m (40,68 MHz) és a 6 m (50 MHz).
 - **Üzemmód:** SSB, CW vagy FT8 (a fejlécben kattintásra, vagy `u`). A CW kb.
@@ -208,13 +217,18 @@ működik, ilyenkor az az egy futás azzal a lokátorral megy (nem menti el).
 - **Nyelv:** magyar vagy angol (`n`, vagy a fejlécben a HU / EN gomb). A
   program megjegyzi. A parancssori program magyar marad.
 - **Nagy felbontású kijelző:** Windowson a rendszer nagyítását (pl. 150%)
-  magától követi, éles betűkkel. Linuxon az `IONOPROP_SCALE` környezeti
-  változóval adható meg, pl. `IONOPROP_SCALE=1.5 ./ionoprop-gui`.
+  magától követi, éles betűkkel. Linuxon (1.0.1-től) a kijelzőhöz választ:
+  az asztal nagyítását (`Xft.dpi`, `GDK_SCALE`) követi, és ha az 100%-on
+  van, de a képpontok aprók (pl. 14"-os Full HD laptop), a kijelző valódi
+  méretéből számol. Mindkét rendszeren `Ctrl +` / `Ctrl -` nagyít és
+  kicsinyít, `Ctrl 0` visszaáll; a program megjegyzi. Linuxon kézzel is
+  megadható: `IONOPROP_SCALE=1.5 ./ionoprop-gui` (a választott értéket
+  indításkor kiírja). A `libxrandr-dev` csomaggal fordítva pontosabb.
 - 15 percenként magától frissít.
 
 | Billentyű / egér | Mit csinál |
 |---|---|
-| ← → (vagy görgő) | idő -1 / +1 óra |
+| ← → (vagy görgő a térképen kívül) | idő -1 / +1 óra |
 | ↑ ↓ | cél kijelölése a listában |
 | m / f | MUF / foF2 térkép |
 | 1 … 9, 0, -, = | sávlefedettség: 160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 8, 6 m |
@@ -236,10 +250,15 @@ működik, ilyenkor az az egy futás azzal a lokátorral megy (nem menti el).
 | r | adatok frissítése most |
 | k | távolság: km / mérföld |
 | ?, vagy kattintás a „?” gombra | magyarázatok az értékekhez |
+| e, vagy kattintás a „3 nap: …” sorra | terjedés és napaktivitás: NOAA 3 napos összefoglaló |
 | F11 | teljes képernyő be/ki |
+| Ctrl + / Ctrl - / Ctrl 0 | nagyítás / kicsinyítés / alapméret (megjegyzi) |
 | Esc | teljes képernyőn: kilépés a teljes képernyőből; különben a programból |
 | q | kilépés |
 | kattintás a térképen | új cél azon a ponton (útvonal + előrejelzés) |
+| görgő a térkép fölött | nagyítás a mutató helyére (legfeljebb ×8) |
+| húzás a térképen | a nagyított térkép mozgatása |
+| dupla kattintás a térképen | vissza a teljes térképre (teljes térképen: ráközelít) |
 | kattintás a táblázat sorára | cél kijelölése |
 | kattintás az előrejelzésen | ugrás arra az órára |
 
@@ -373,6 +392,12 @@ Natural Earth térképadatok (közkincs).
 
 ## Változások
 
+- **1.0.1:** terjedés és napaktivitás, 3 nap: összefoglaló a NOAA napi
+  előrejelzéséből (napfluxus, viharok és flerek esélye), riasztás várható
+  viharra; a térkép nagyítása egérgörgővel, mozgatása húzással, dupla
+  kattintásra vissza; az Esc előbb a nyitott magyarázatot zárja be; nagy
+  felbontású kijelzőn Linuxon magától nagyít, Ctrl +/-/0 nagyítás (Linux,
+  Windows)
 - **1.0:** teljesítmény és antenna beállítása (a sávjavaslat ehhez igazodik),
   valódi vételek szűrése jelerősség szerint,
   simább, többszínű sávtérkép (2 fokos rács, folytonos átmenetek, türkiz

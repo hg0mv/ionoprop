@@ -18,6 +18,7 @@
 #define IONOPROP_ALERTS_H
 
 #include <time.h>
+#include "data.h"
 #include "predict.h"
 #include "spots.h"
 
@@ -42,6 +43,10 @@ int alerts_collect(const Target *tg, const PathResult *res, int nt,
 /* Meteorraj csúcsa (a csúcs előtti és utáni napon): egyszer szól rajonként.
  * Az alerts_collect() után hívandó, ugyanabba a listába ír. */
 int alerts_add_meteor(Alert *out, int n, int max, time_t now, double lat, double lon);
+
+/* Geomágneses vihar várható (NOAA 3 napos előrejelzés): ha ma vagy holnap
+ * legalább 30% a vihar esélye. Naponta egyszer szól. */
+int alerts_add_storm(Alert *out, int n, int max, time_t now, const SolarData *sd, double lat);
 
 /* Az újak kiválogatása (lásd fent) és az állapot mentése.
  * state_path: NULL = a szokásos hely. Ha még nincs állapotfájl (első

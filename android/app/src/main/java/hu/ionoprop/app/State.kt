@@ -39,6 +39,9 @@ class AppState(
     val sfi90: Double,
     val kp: Double,
     val xray: String?,
+    val outlookShort: String,  // NOAA 3 napos előrejelzés egy sorban ("" = nincs)
+    val outlookText: String,   // a teljes összefoglaló
+    val outlookStorm: Int,     // a legnagyobb viharesély, %
     val fof2: Double,
     val hmf2: Double,
     val mufd: Double,
@@ -136,6 +139,7 @@ class AppState(
             val fcGrades = Array(fg.length()) { ints(fg.optJSONArray(it)) }
 
             val xray = if (so.has("xray") && !so.isNull("xray")) so.optString("xray") else null
+            val ol = so.optJSONObject("outlook")
 
             return AppState(
                 locator = r.optString("locator"),
@@ -150,6 +154,9 @@ class AppState(
                 sfi90 = so.optDouble("sfi90", Double.NaN),
                 kp = so.optDouble("kp", Double.NaN),
                 xray = xray,
+                outlookShort = ol?.optString("short", "") ?: "",
+                outlookText = ol?.optString("text", "") ?: "",
+                outlookStorm = ol?.optInt("storm", 0) ?: 0,
                 fof2 = ly.optDouble("fof2", Double.NaN),
                 hmf2 = ly.optDouble("hmf2", Double.NaN),
                 mufd = ly.optDouble("mufd", Double.NaN),

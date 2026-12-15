@@ -2,7 +2,8 @@
 #
 # Szükséges csomagok Ubuntun:
 #   sudo apt install build-essential libcurl4-openssl-dev libx11-dev libfreetype-dev \
-#                    libmosquitto-dev fonts-dejavu-core
+#                    libmosquitto-dev fonts-dejavu-core libxrandr-dev
+# (a libxrandr-dev nem kötelező: nagy felbontású kijelzőn segít a nagyítás választásában)
 #
 # PSK Reporter-es ellenőrzés nélkül (libmosquitto nélkül):  make NOPSK=1
 #
@@ -25,9 +26,16 @@ endif
 FT_CFLAGS  = $(shell pkg-config --cflags freetype2)
 GUI_LIBS   = $(shell pkg-config --libs x11 freetype2)
 
+# XRandR (libxrandr-dev): a kijelző valódi méretéből számolt nagyításhoz.
+# Nélküle is fordul, akkor az Xft.dpi / GDK_SCALE / X képernyőméret dönt.
+ifeq ($(shell pkg-config --exists xrandr && echo 1),1)
+XRANDR_CFLAGS = -DHAVE_XRANDR $(shell pkg-config --cflags xrandr)
+GUI_LIBS     += $(shell pkg-config --libs xrandr)
+endif
+
 # közös számító rész
 CORE = src/loader.o src/fetch.o src/parse.o src/geo.o src/solar.o src/model.o \
-       src/predict.o src/config.o src/pskr.o src/validate.o src/cache.o src/compat.o src/targets.o src/i18n.o src/meteor.o \
+       src/predict.o src/config.o src/pskr.o src/validate.o src/cache.o src/compat.o src/targets.o src/i18n.o src/meteor.o src/outlook.o \
        third_party/cJSON.o
 
 CLI_OBJ = src/main.o $(CORE)
@@ -43,6 +51,7 @@ ionoprop-gui: $(GUI_OBJ)
 
 # a FreeType-ot használó fájlok
 src/canvas.o src/gui.o src/mapview.o src/spots.o: EXTRA_CFLAGS = $(FT_CFLAGS)
+src/platform_x11.o: EXTRA_CFLAGS = $(XRANDR_CFLAGS)
 
 src/%.o: src/%.c src/*.h
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
@@ -58,7 +67,7 @@ CALC = src/parse.c src/geo.c src/solar.c src/model.c src/predict.c third_party/c
 test/test_predict: test/test_predict.c $(CALC) src/*.h
 	$(CC) $(CFLAGS) -o $@ test/test_predict.c $(CALC) -lm
 
-VALID = $(CALC) src/config.c src/pskr.c src/validate.c src/cache.c src/compat.c src/i18n.c src/meteor.c
+VALID = $(CALC) src/config.c src/pskr.c src/validate.c src/cache.c src/compat.c src/i18n.c src/meteor.c src/outlook.c
 test/test_validate: test/test_validate.c $(VALID) src/*.h
 	$(CC) $(CFLAGS) -DIONOPROP_NO_PSK -o $@ test/test_validate.c $(VALID) -lm
 
@@ -81,9 +90,9 @@ WIN_RC     = $(WIN_PREFIX)windres
 WIN_CFLAGS = -O2 -Wall -Wextra -std=gnu11 -D_WIN32_WINNT=0x0601 -D__USE_MINGW_ANSI_STDIO=1 -DIONOPROP_MINI_MQTT
 WIN_LIBS   = -static -lwinhttp -lws2_32 -lgdi32 -luser32 -lpthread -lm
 WIN_CORE   = src/loader.c src/fetch.c src/parse.c src/geo.c src/solar.c src/model.c \
-             src/predict.c src/config.c src/pskr.c src/validate.c src/cache.c src/compat.c src/targets.c src/i18n.c src/meteor.c
+             src/predict.c src/config.c src/pskr.c src/validate.c src/cache.c src/compat.c src/targets.c src/i18n.c src/meteor.c src/outlook.c
 WIN_GUI    = src/gui.c src/platform_win32.c src/canvas.c src/mapview.c src/map_data.c src/spots.c src/rig.c src/alerts.c
-VERSION    = 1.0
+VERSION    = 1.0.1
 
 windows: win/IonoProp.exe win/ionoprop-cli.exe
 

@@ -12,7 +12,9 @@
 
 #include <stdint.h>
 
-enum { EV_NONE = 0, EV_KEY, EV_CLICK, EV_RESIZE, EV_EXPOSE, EV_QUIT };
+enum { EV_NONE = 0, EV_KEY, EV_CLICK, EV_RESIZE, EV_EXPOSE, EV_QUIT,
+       EV_MOTION,      /* egérmozgás lenyomott bal gombbal (húzás): x, y */
+       EV_RELEASE };   /* gomb felengedése: x, y, button */
 
 /* Különleges billentyűk. A többi billentyű kódja maga a karakter
  * (pl. 'm', 'M', '1', '-'), a szerkesztéshez a kis/nagybetű megmarad. */

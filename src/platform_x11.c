@@ -11,8 +11,13 @@
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
 #include <X11/Xatom.h>
+#include <X11/Xresource.h>
+#ifdef HAVE_XRANDR
+#include <X11/extensions/Xrandr.h>
+#endif
 
 #include "platform.h"
+#include "config.h"
 
 static Display *dpy;
 static Window   win;
@@ -24,6 +29,11 @@ static XImage  *img;
 static const uint32_t *img_px;   /* a kép, amire az XImage mutat */
 static int      img_w, img_h;
 static double   g_scale = 1.0;
+static double   base_scale = 1.0; /* a kijelzőhöz választott (vagy IONOPROP_SCALE) */
+static double   user_zoom = 1.0;  /* Ctrl + / Ctrl - (settings.conf: zoom) */
+static double   max_scale = 4.0;  /* ennél nagyobbal a legkisebb ablak sem férne el */
+static double   small_fit = 1.0;  /* kis képernyőn ennyire kicsinyítünk (panel nélkül számolva) */
+static int      min_lw, min_lh;   /* a legkisebb ablakméret logikai képpontban */
 static int      want_fs;          /* teljes képernyő kérve */
 static int      is_fs;            /* most teljes képernyőn van */
 static int      mapped;
@@ -113,6 +123,187 @@ void plat_set_fullscreen(int on)
 
 int plat_fullscreen(void) { return is_fs; }
 
+/* ---- nagyítás nagy felbontású kijelzőn ----
+ * Sorrend: GDK_SCALE (és GDK_DPI_SCALE), az asztal betűmérete (Xft.dpi,
+ * a GNOME/KDE nagyítása és a "nagy szöveg" ide kerül), végül a kijelző
+ * valódi pontsűrűsége (XRandR mm-ben megadott mérete). Utóbbi akkor kell,
+ * ha az asztal 100%-on van, de a képpontok aprók (pl. 14"-os Full HD
+ * laptop: ~157 dpi, a 12 pontos betű alig 2 mm). */
+
+/* a legnagyobb nagyítás, amivel a legkisebb ablak még kifér a képernyőre */
+static void fit_limit(int sw, int sh)
+{
+    max_scale = 4.0;
+    small_fit = 1.0;
+    if (min_lw > 0 && (double)sw / min_lw < max_scale) max_scale = (double)sw / min_lw;
+    /* nagyításnál a magasságból a panelnek és a címsornak is jusson hely */
+    if (min_lh > 0 && sh * 0.92 / min_lh < max_scale) max_scale = sh * 0.92 / min_lh;
+    /* kicsinyítésnél a régi szabály: a teljes képernyő (kioszk, Raspberry Pi) */
+    if (min_lw > 0 && (double)sw / min_lw < small_fit) small_fit = (double)sw / min_lw;
+    if (min_lh > 0 && (double)sh / min_lh < small_fit) small_fit = (double)sh / min_lh;
+    if (max_scale < small_fit) max_scale = small_fit;
+}
+
+static int scale_forced;          /* IONOPROP_SCALE: azt kérte, nem korlátozzuk */
+
+static double clamp_scale(double s)
+{
+    if (scale_forced) return s < 0.5 ? 0.5 : s > 4.0 ? 4.0 : s;
+    if (s > max_scale) s = max_scale;
+    if (s < 0.6) s = 0.6;
+    return s;
+}
+
+/* negyedekre kerekítve (1, 1.25, 1.5 ...): így a vonalak élesek maradnak */
+static double quarter(double s) { return (int)(s * 4 + 0.5) / 4.0; }
+
+/* Xft.dpi az X erőforrásokból (az asztal állítja be), 0 ha nincs */
+static double xft_dpi(void)
+{
+    char *rms = XResourceManagerString(dpy);
+    if (!rms) return 0;
+    XrmInitialize();
+    XrmDatabase db = XrmGetStringDatabase(rms);
+    if (!db) return 0;
+    char *type = NULL;
+    XrmValue val;
+    double dpi = 0;
+    if (XrmGetResource(db, "Xft.dpi", "Xft.Dpi", &type, &val) && val.addr)
+        dpi = atof(val.addr);
+    XrmDestroyDatabase(db);
+    return dpi;
+}
+
+/* a kijelző valódi pontsűrűsége (dpi), 0 ha nem tudható */
+static double phys_dpi(void)
+{
+    int scr = DefaultScreen(dpy);
+    double dpi = 0;
+#ifdef HAVE_XRANDR
+    int ev, er;
+    if (XRRQueryExtension(dpy, &ev, &er)) {
+        Window root = RootWindow(dpy, scr);
+        XRRScreenResources *res = XRRGetScreenResourcesCurrent(dpy, root);
+        if (res) {
+            RROutput prim = XRRGetOutputPrimary(dpy, root);
+            for (int i = 0; i < res->noutput; i++) {
+                XRROutputInfo *oi = XRRGetOutputInfo(dpy, res, res->outputs[i]);
+                if (!oi) continue;
+                if (oi->connection == RR_Connected && oi->crtc && oi->mm_width > 0 && oi->mm_height > 0) {
+                    XRRCrtcInfo *ci = XRRGetCrtcInfo(dpy, res, oi->crtc);
+                    if (ci) {
+                        int pw = ci->width, ph = ci->height;
+                        if (ci->rotation & (RR_Rotate_90 | RR_Rotate_270)) { int t = pw; pw = ph; ph = t; }
+                        double dx = pw * 25.4 / oi->mm_width;
+                        double dy = ph * 25.4 / oi->mm_height;
+                        /* a kivetítők és tévék gyakran képtelen méretet jelentenek */
+                        if (dx > 50 && dx < 600 && dy / dx > 0.8 && dy / dx < 1.25 &&
+                            (dpi == 0 || res->outputs[i] == prim))
+                            dpi = dx;
+                        XRRFreeCrtcInfo(ci);
+                    }
+                }
+                XRRFreeOutputInfo(oi);
+            }
+            XRRFreeScreenResources(res);
+        }
+    }
+#endif
+    if (dpi == 0) {
+        /* RandR nélkül a teljes képernyő mérete (sok X szerver itt 96-ot hazudik) */
+        int mw = DisplayWidthMM(dpy, scr);
+        if (mw > 0) {
+            double d = DisplayWidth(dpy, scr) * 25.4 / mw;
+            if (d > 50 && d < 600) dpi = d;
+        }
+    }
+    return dpi;
+}
+
+static double auto_scale(char *why, size_t len)
+{
+    const char *g = getenv("GDK_SCALE");
+    if (g && atoi(g) >= 1) {
+        double s = atoi(g);
+        const char *d = getenv("GDK_DPI_SCALE");
+        if (d && atof(d) >= 0.5 && atof(d) <= 3.0) s *= atof(d);
+        snprintf(why, len, "GDK_SCALE=%s", g);
+        return clamp_scale(s);
+    }
+    double xd = xft_dpi();
+    if (xd >= 110) {                       /* az asztal már nagyít (vagy nagy szöveg) */
+        snprintf(why, len, "Xft.dpi %.0f", xd);
+        return clamp_scale(quarter(xd / 96.0));
+    }
+    double pd = phys_dpi();
+    if (pd >= 130) {
+        /* 110 dpi körül jó a betűméret: 14" FHD (157) -> 1.5, 15.6" FHD (141) -> 1.25 */
+        snprintf(why, len, "kijelző %.0f dpi", pd);
+        return clamp_scale(quarter(pd / 110.0));
+    }
+    snprintf(why, len, "kis képernyő");
+    return clamp_scale(1.0);
+}
+
+/* Ctrl +/-: a nagyítás menet közben. Az ablak logikai mérete marad, a
+ * fizikai nő vagy csökken (amennyire a képernyő engedi). */
+static const double zoom_steps[] = { 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0 };
+#define NZOOM ((int)(sizeof zoom_steps / sizeof zoom_steps[0]))
+
+static void set_zoom(int dir)
+{
+    double z = 1.0;
+    if (dir > 0) {
+        z = zoom_steps[NZOOM - 1];
+        for (int i = 0; i < NZOOM; i++) if (zoom_steps[i] > user_zoom + 0.01) { z = zoom_steps[i]; break; }
+        if (clamp_scale(base_scale * user_zoom) >= max_scale - 0.001) return;   /* már nem fér nagyobb */
+    } else if (dir < 0) {
+        z = zoom_steps[0];
+        for (int i = NZOOM - 1; i >= 0; i--) if (zoom_steps[i] < user_zoom - 0.01) { z = zoom_steps[i]; break; }
+    }
+    double s = clamp_scale(base_scale * z);
+    user_zoom = z;
+    {
+        char v[16];
+        snprintf(v, sizeof v, "%.2f", z);
+        config_set("zoom", z == 1.0 ? NULL : v);
+    }
+    if (s == g_scale) return;
+
+    int scr = DefaultScreen(dpy);
+    int sw = DisplayWidth(dpy, scr), sh = DisplayHeight(dpy, scr);
+    XWindowAttributes wa;
+    int pw = 0, ph = 0;
+    if (XGetWindowAttributes(dpy, win, &wa)) { pw = wa.width; ph = wa.height; }
+    double old = g_scale;
+    g_scale = s;
+
+    XSizeHints *hints = XAllocSizeHints();
+    if (hints) {
+        hints->flags = PMinSize;
+        hints->min_width = (int)(min_lw * s);
+        hints->min_height = (int)(min_lh * s);
+        XSetWMNormalHints(dpy, win, hints);
+        XFree(hints);
+    }
+    if (is_fs || pw <= 0) {
+        /* teljes képernyőn az ablak marad, csak a tartalom nő */
+        pend_w = (int)(pw / s + 0.5);
+        pend_h = (int)(ph / s + 0.5);
+    } else {
+        int nw = (int)(pw / old * s + 0.5), nh = (int)(ph / old * s + 0.5);
+        if (nw > sw) nw = sw;
+        if (nh > sh) nh = sh;
+        if (nw < (int)(min_lw * s)) nw = (int)(min_lw * s);
+        if (nh < (int)(min_lh * s)) nh = (int)(min_lh * s);
+        XResizeWindow(dpy, win, (unsigned)nw, (unsigned)nh);
+        pend_w = (int)(nw / s + 0.5);
+        pend_h = (int)(nh / s + 0.5);
+    }
+    fprintf(stderr, "Nagyítás: %.2f\n", s);
+    XFlush(dpy);
+}
+
 int plat_open(const char *title, int w, int h, int min_w, int min_h)
 {
     dpy = XOpenDisplay(NULL);
@@ -131,21 +322,33 @@ int plat_open(const char *title, int w, int h, int min_w, int min_h)
         return -1;
     }
 
-    /* nagyítás: IONOPROP_SCALE, különben kis képernyőn kicsinyítünk,
-     * hogy a legkisebb ablakméret is elférjen (Raspberry Pi kijelzők) */
+    /* nagyítás: IONOPROP_SCALE, különben a kijelző DPI-je alapján
+     * (auto_scale), kis képernyőn kicsinyítünk, hogy a legkisebb
+     * ablakméret is elférjen (Raspberry Pi kijelzők) */
     {
         int sw = DisplayWidth(dpy, scr), sh = DisplayHeight(dpy, scr);
         const char *e = getenv("IONOPROP_SCALE");
         double s = e ? atof(e) : 0;
-        if (s < 0.5 || s > 3.0) {
-            s = 1.0;
-            if (min_w > 0 && sw < min_w) s = (double)sw / min_w;
-            if (min_h > 0 && sh < min_h && (double)sh / min_h < s) s = (double)sh / min_h;
-            if (s < 0.6) s = 0.6;
+        char why[96] = "IONOPROP_SCALE";
+        min_lw = min_w;
+        min_lh = min_h;
+        fit_limit(sw, sh);
+        if (s < 0.5 || s > 3.0) s = auto_scale(why, sizeof why);
+        else scale_forced = 1;
+        base_scale = s;
+        {
+            char v[32];
+            if (config_get("zoom", v, sizeof v)) {
+                double z = atof(v);
+                if (z >= 0.5 && z <= 3.0) user_zoom = z;
+            }
         }
-        g_scale = s;
-        w = (int)(w * s);
-        h = (int)(h * s);
+        g_scale = clamp_scale(base_scale * user_zoom);
+        if (g_scale != 1.0 || user_zoom != 1.0)
+            fprintf(stderr, "Nagyítás: %.2f (%s%s; Ctrl +/- állítja, Ctrl 0 vissza)\n",
+                    g_scale, why, user_zoom != 1.0 ? ", saját beállítással" : "");
+        w = (int)(w * g_scale);
+        h = (int)(h * g_scale);
         if (w > sw) w = sw;
         if (h > sh) h = sh;
     }
@@ -170,8 +373,8 @@ int plat_open(const char *title, int w, int h, int min_w, int min_h)
         XSetWMNormalHints(dpy, win, hints);
         XFree(hints);
     }
-    XSelectInput(dpy, win, ExposureMask | KeyPressMask | ButtonPressMask | StructureNotifyMask |
-                 PointerMotionMask);
+    XSelectInput(dpy, win, ExposureMask | KeyPressMask | ButtonPressMask | ButtonReleaseMask |
+                 StructureNotifyMask | PointerMotionMask);
     {
         /* üres egérmutató a teljes képernyős módhoz */
         static char empty[8];
@@ -200,9 +403,9 @@ int plat_open(const char *title, int w, int h, int min_w, int min_h)
     return 0;
 }
 
-/* Linuxon a nagyítás az IONOPROP_SCALE környezeti változóval adható meg
- * (pl. IONOPROP_SCALE=1.5 ./ionoprop-gui nagy felbontású kijelzőn,
- * 0.8 kis kijelzőn); ha nincs megadva, a plat_open() választ */
+/* Linuxon a nagyítást a plat_open() választja a kijelzőhöz (auto_scale),
+ * kézzel az IONOPROP_SCALE környezeti változó adja meg (pl. 1.5 nagy
+ * felbontású kijelzőn, 0.8 kis kijelzőn); a Ctrl +/- ezt szorozza */
 double plat_scale(void) { return g_scale; }
 
 void plat_present(const uint32_t *px, int w, int h)
@@ -268,8 +471,39 @@ int plat_next_event(PlatEvent *e)
         case MotionNotify:
             last_motion = time(NULL);
             show_cursor(1);
+            if (ev.xmotion.state & Button1Mask) {
+                /* húzás: a sorban álló mozgásokból csak a legutolsó kell */
+                while (XCheckTypedWindowEvent(dpy, win, MotionNotify, &ev)) { }
+                e->type = EV_MOTION;
+                e->x = (int)(ev.xmotion.x / plat_scale());
+                e->y = (int)(ev.xmotion.y / plat_scale());
+                e->button = 1;
+                return 1;
+            }
             break;
+        case ButtonRelease:
+            if (ev.xbutton.button > 3) break;          /* a görgőnek nincs felengedése */
+            e->type = EV_RELEASE;
+            e->x = (int)(ev.xbutton.x / plat_scale());
+            e->y = (int)(ev.xbutton.y / plat_scale());
+            e->button = (int)ev.xbutton.button;
+            return 1;
         case KeyPress:
+            if (ev.xkey.state & ControlMask) {
+                /* a kiosztás szerinti jel: magyar billentyűzeten a + a Shift+3 */
+                char t[8];
+                KeySym ks = NoSymbol;
+                XLookupString(&ev.xkey, t, sizeof t, &ks, NULL);
+                int dir = 2;
+                if (ks == XK_plus || ks == XK_equal || ks == XK_KP_Add) dir = 1;
+                else if (ks == XK_minus || ks == XK_KP_Subtract) dir = -1;
+                else if (ks == XK_0 || ks == XK_KP_0 || ks == XK_KP_Insert) dir = 0;
+                if (dir != 2) {
+                    set_zoom(dir);
+                    if (pend_w > 0) return plat_next_event(e);
+                    break;
+                }
+            }
             e->key = map_key(&ev.xkey);
             if (e->key) { e->type = EV_KEY; return 1; }
             break;

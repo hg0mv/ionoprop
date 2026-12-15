@@ -40,6 +40,7 @@ static int wrap_f107(const char *j, void *c) { return parse_swpc_f107(j, (SolarD
 static int wrap_kp(const char *j, void *c)   { return parse_swpc_kp(j, (SolarData *)c); }
 static int wrap_xray(const char *j, void *c) { return parse_swpc_xray(j, (SolarData *)c); }
 static int wrap_kpf(const char *j, void *c)  { return parse_swpc_kp_forecast(j, (SolarData *)c); }
+static int wrap_outlook(const char *t, void *c) { return parse_swpc_outlook(t, (SolarData *)c); }
 
 int load_all(PropData *d, double qlat, double qlon, int force)
 {
@@ -61,6 +62,8 @@ int load_all(PropData *d, double qlat, double qlon, int force)
                                CACHE_SWPC_SEC, force, wrap_xray, &d->solar) == 0;
     d->have_kpf  = load_source("Kp-előrejelzés", URL_SWPC_KPF, "swpc_kpf.json",
                                CACHE_KPF_SEC, force, wrap_kpf, &d->solar) == 0;
+    d->have_outlook = load_source("3 napos előrejelzés", URL_SWPC_OUTLOOK, "swpc_outlook.txt",
+                                  CACHE_OUTLOOK_SEC, force, wrap_outlook, &d->solar) == 0;
     fetch_cleanup();
 
     return d->have_stations + d->have_sfi + d->have_kp + d->have_xray;

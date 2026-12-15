@@ -75,7 +75,7 @@ class Fetcher(private val dir: File) {
     }
 
     companion object {
-        const val USER_AGENT = "IonoProp-Android/1.0 (amateur radio propagation tool)"
+        const val USER_AGENT = "IonoProp-Android/1.0.1 (amateur radio propagation tool)"
         const val FORCE_MIN_AGE = 5 * 60L
         const val BACKOFF_MAX_MS = 15 * 60_000L
         /** fájlnév -> (sikertelen próbák száma, következő próba ideje); közös az app és a háttér között */
@@ -88,5 +88,7 @@ class Fetcher(private val dir: File) {
         const val CACHE_KC2G = 15 * 60L
         const val CACHE_SWPC = 5 * 60L
         const val CACHE_KPF = 60 * 60L
+        const val URL_OUTLOOK = "https://services.swpc.noaa.gov/text/3-day-solar-geomag-predictions.txt"
+        const val CACHE_OUTLOOK = 3 * 60 * 60L
     }
 }

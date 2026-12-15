@@ -66,6 +66,9 @@ class Engine(context: Context) {
         val errBefore = fetcher.lastError
         val kpf = fetcher.get(Fetcher.URL_KP_FORECAST, "swpc_kpf.json", Fetcher.CACHE_KPF, force)
         if (kpf != null) Native.nLoadKpForecast(h, kpf)
+        // NOAA 3 napos előrejelzés (szöveg, naponta egyszer jön ki): 3 óránként elég
+        val ol = fetcher.get(Fetcher.URL_OUTLOOK, "swpc_outlook.txt", Fetcher.CACHE_OUTLOOK, force)
+        if (ol != null) Native.nLoadOutlook(h, ol)
         fetcher.lastError = errBefore          // ennek a hibája nem "adathiba"
         lastLoadMs = System.currentTimeMillis()
         return Integer.bitCount(mask)

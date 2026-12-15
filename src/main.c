@@ -19,6 +19,7 @@
 
 #include "data.h"
 #include "loader.h"
+#include "outlook.h"
 #include "parse.h"
 #include "geo.h"
 #include "model.h"
@@ -32,7 +33,7 @@
 #include "config.h"
 #include <signal.h>
 
-#define VERSION "1.0"
+#define VERSION "1.0.1"
 #define DEFAULT_LOCATOR "JN97mm"   /* Budapest */
 
 typedef struct {
@@ -143,6 +144,26 @@ static const char *xray_text(const char *cls)
     }
 }
 
+/* szöveg tördelve, behúzással (UTF-8: a szélességet karakterben számolja) */
+static void print_wrapped(const char *txt, int indent, int width)
+{
+    const char *p = txt;
+    int col = 0;
+    while (*p) {
+        while (*p == ' ') p++;
+        const char *w = p;
+        int chars = 0;
+        while (*p && *p != ' ') { if ((*p & 0xC0) != 0x80) chars++; p++; }
+        if (p == w) break;
+        if (col && col + 1 + chars > width) { printf("\n"); col = 0; }
+        if (!col) { printf("%*s", indent, ""); col = indent; }
+        else { printf(" "); col++; }
+        printf("%.*s", (int)(p - w), w);
+        col += chars;
+    }
+    if (col) printf("\n");
+}
+
 static void print_report(const Options *o, const PropData *d)
 {
     char tbuf[64];
@@ -167,6 +188,13 @@ static void print_report(const Options *o, const PropData *d)
                d->solar.xray_flux, xray_text(d->solar.xray_class));
     else
         printf("  Röntgen:        nincs adat\n");
+
+    if (d->have_outlook && outlook_usable(&d->solar, now)) {
+        char txt[2000];
+        printf("\n--- Előrejelzés (NOAA, 3 nap) ---\n");
+        outlook_text(&d->solar, now, o->lat, txt, sizeof txt);
+        print_wrapped(txt, 2, 76);
+    }
 
     printf("\n--- Legközelebbi ionoszondák (KC2G / GIRO) ---\n");
     if (!d->have_stations) {

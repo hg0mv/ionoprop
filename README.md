@@ -1,4 +1,4 @@
-# IonoProp 1.0 – ionosphere map, HF band advisor, checked against real spots
+# IonoProp 1.0.1 – ionosphere map, HF band advisor, checked against real spots
 
 *Magyar leírás: [README.hu.md](README.hu.md)*
 
@@ -10,11 +10,6 @@ advice for 15 target areas (plus any you add), from 160 m up to 6 m.
 It runs on Linux (including Raspberry Pi), Windows and Android, and is
 free, with no ads and no registration.
 
-**How IonoProp is made:** HG0MV designs the program and tests it. Much of the
-code is written by an AI coding assistant (Anthropic's Claude) under his direction; the
-commits show it as co-author. Every change is checked. The full source is here under the GPLv3, so anyone can review
-it.
-
 ## What it downloads
 
 | Data | Source | Refresh |
@@ -24,6 +19,7 @@ it.
 | Kp index (1-minute estimate) | NOAA SWPC | every 5 min |
 | X-ray flux, flare class (GOES, 0.1–0.8 nm) | NOAA SWPC | every 5 min |
 | Kp forecast (3 days, 3-hour blocks) | NOAA SWPC | hourly |
+| 3-day outlook: solar flux, storm and flare chances | NOAA SWPC (3-day-solar-geomag-predictions) | every 3 hours |
 
 Downloaded files go to `~/.cache/ionoprop/`. While a file is still fresh
 the program does not download it again (KC2G asks users not to overload
@@ -33,7 +29,7 @@ their server). If a download fails, the last good data is used.
 
 ```
 sudo apt install build-essential libcurl4-openssl-dev libx11-dev libfreetype-dev \
-                 libmosquitto-dev fonts-dejavu-core
+                 libmosquitto-dev fonts-dejavu-core libxrandr-dev
 make             # both programs: ionoprop and ionoprop-gui
 make test        # tests on sample data, no internet needed
 make install     # copies to ~/.local/bin, adds a menu entry and icon (optional)
@@ -52,7 +48,7 @@ like HamClock used to. Building is the same as on Ubuntu:
 
 ```
 sudo apt install build-essential libcurl4-openssl-dev libx11-dev libfreetype-dev \
-                 libmosquitto-dev fonts-dejavu-core
+                 libmosquitto-dev fonts-dejavu-core libxrandr-dev
 make
 make autostart   # installs it and starts it full screen when you log in
 ```
@@ -83,7 +79,7 @@ It is cross-compiled on Linux with MinGW-w64:
 ```
 sudo apt install mingw-w64 zip
 make windows     # win/IonoProp.exe and win/ionoprop-cli.exe
-make win-zip     # win/IonoProp-1.0-windows.zip (both programs + OLVASSEL.txt + README.txt)
+make win-zip     # win/IonoProp-1.0.1-windows.zip (both programs + OLVASSEL.txt + README.txt)
 ```
 
 Each `.exe` is a single file, with no DLLs and no installer
@@ -132,6 +128,14 @@ that one run and is not saved.
   own row at the bottom of the 24-hour forecast. Beyond 1.5 hours the
   program uses it for polar disturbance, and if a stronger storm than now is
   expected, it lowers the MUF of paths through middle and high latitudes.
+- **Propagation and solar activity, 3 days:** a line under "Solar activity",
+  e.g. "3 days: SFI 110 · storm 40% (Dec 4) · M flare 5%" (yellow above 25%
+  storm chance, red above 50%). Click it (or press `e`) and the program
+  writes a summary from the daily NOAA forecast: the solar flux against the
+  90-day mean, the chance of a geomagnetic storm day by day (at middle or high
+  latitude, matching your QTH), the chance of M and X class flares, and what
+  this means on the air. A daily table is shown below. If the storm chance is
+  at least 30% today or tomorrow, an alert comes too.
 - **Bands:** 160 m to 10 m, plus 11 m (27 MHz, CB / "freeband"),
   8 m (40.68 MHz) and 6 m (50 MHz).
 - **Mode:** SSB, CW or FT8 (click it in the header, or press `u`). CW copes
@@ -212,13 +216,19 @@ that one run and is not saved.
 - **Language:** Hungarian or English (`n`, or the HU / EN button in the
   header). The choice is saved. The command-line program stays Hungarian.
 - **High-resolution screens:** on Windows it follows the system scaling
-  (e.g. 150%) with sharp text. On Linux set the `IONOPROP_SCALE`
-  environment variable, e.g. `IONOPROP_SCALE=1.5 ./ionoprop-gui`.
+  (e.g. 150%) with sharp text. On Linux (from 1.0.1) it picks a size for
+  the screen: it follows the desktop scaling (`Xft.dpi`, `GDK_SCALE`), and
+  if that is 100% but the pixels are tiny (e.g. a 14" Full HD laptop) it
+  works from the screen's real size. On both systems `Ctrl +` / `Ctrl -`
+  zoom in and out, `Ctrl 0` resets; the choice is saved. On Linux it can
+  also be set by hand: `IONOPROP_SCALE=1.5 ./ionoprop-gui` (the chosen
+  value is printed at start). Building with `libxrandr-dev` makes it more
+  accurate.
 - It refreshes itself every 15 minutes.
 
 | Key / mouse | What it does |
 |---|---|
-| ← → (or mouse wheel) | time −1 / +1 hour |
+| ← → (or mouse wheel outside the map) | time −1 / +1 hour |
 | ↑ ↓ | select a target in the list |
 | m / f | MUF / foF2 map |
 | 1 … 9, 0, -, = | band coverage: 160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 8, 6 m |
@@ -240,10 +250,15 @@ that one run and is not saved.
 | r | refresh data now |
 | k | distances: km / miles |
 | ?, or click the "?" button | explanations of the values |
+| e, or click the "3 days: …" line | propagation and solar activity: NOAA 3-day summary |
 | F11 | full screen on/off |
+| Ctrl + / Ctrl - / Ctrl 0 | zoom in / out / default size (saved) |
 | Esc | in full screen: leave full screen; otherwise quit |
 | q | quit |
 | click on the map | new target at that point (path + forecast) |
+| mouse wheel over the map | zoom in at the pointer (up to ×8) |
+| drag on the map | move the zoomed map |
+| double-click on the map | back to the whole map (on the whole map: zoom in) |
 | click a table row | select that target |
 | click the forecast | jump to that hour |
 
@@ -370,6 +385,11 @@ PSK Reporter check (see above).
 
 ## Changes
 
+- **1.0.1:** propagation and solar activity, 3 days: summary from the daily
+  NOAA forecast (solar flux, storm and flare chances), alert for an expected
+  storm; zoom the map with the mouse wheel, drag to move it, double-click to
+  go back; Esc first closes an open explanation; on high-resolution screens
+  Linux scales up by itself, Ctrl +/-/0 zoom (Linux, Windows)
 - **1.0:** power and antenna settings (band advice adapts to them), real spot
   filter by signal strength, smoother
   multi-colour band map (2-degree grid, smooth transitions, cyan

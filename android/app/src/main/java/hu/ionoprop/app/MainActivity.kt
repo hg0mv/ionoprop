@@ -323,7 +323,24 @@ class MainActivity : Activity() {
             val txt = when (x[0]) { 'X' -> L.t("erős napkitörés!", "strong solar flare!"); 'M' -> L.t("napkitörés", "solar flare"); else -> L.t("nyugodt", "quiet") }
             b.add(L.t("Röntgen ", "X-ray "), Colors.DIM).add(x, col, true).add("  $txt", Colors.DIM)
         } else b.add(L.t("Röntgen: nincs adat", "X-ray: no data"), Colors.DIM)
+        if (s.outlookShort.isNotEmpty()) {
+            val col = if (s.outlookStorm >= 50) Colors.BAD else if (s.outlookStorm >= 25) Colors.WARN else Colors.TEXT
+            b.append("\n")
+            b.add(s.outlookShort, col).add("  »", Colors.ACCENT, true)
+        }
         return b
+    }
+
+    /** a NOAA 3 napos előrejelzés teljes szövege (koppintás a Napaktivitás panelre) */
+    private fun showOutlook() {
+        val s = state ?: return
+        if (s.outlookText.isEmpty()) return
+        AlertDialog.Builder(this)
+            .setTitle(L.t("Terjedés és napaktivitás (NOAA, 3 nap)", "Propagation and solar activity (NOAA, 3 days)"))
+            .setMessage(s.outlookText + L.t("\n\nForrás: NOAA SWPC, naponta 22:00 UTC körül frissül.",
+                                            "\n\nSource: NOAA SWPC, updated daily around 22:00 UTC."))
+            .setPositiveButton("OK", null)
+            .show()
     }
 
     private fun layersText(s: AppState): CharSequence {
@@ -746,6 +763,7 @@ class MainActivity : Activity() {
 
         // panelek
         solarView = panelText()
+        solarView.setOnClickListener { showOutlook() }
         content.addView(solarView, lp(top = 8f))
         layersView = panelText()
         content.addView(layersView, lp(top = 6f))

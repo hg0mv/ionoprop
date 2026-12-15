@@ -7,6 +7,7 @@
 #include <math.h>
 
 #include "alerts.h"
+#include "outlook.h"
 #include "config.h"
 #include "compat.h"
 #include "i18n.h"
@@ -119,6 +120,23 @@ int alerts_add_meteor(Alert *out, int n, int max, time_t now, double lat, double
     snprintf(key, sizeof key, "ms:%s:%d", ms.sh->code, g ? g->tm_year + 1900 : 0);
     meteor_line(&ms, line, sizeof line);
     snprintf(txt, sizeof txt, TR("Meteorraj: %s (meteorszórás 6 és 2 m-en)", "Meteor shower: %s (meteor scatter on 6 and 2 m)"), line);
+    return add(out, n, max, key, txt);
+}
+
+int alerts_add_storm(Alert *out, int n, int max, time_t now, const SolarData *sd, double lat)
+{
+    if (!sd || !outlook_usable(sd, now)) return n;
+    time_t day;
+    int p = outlook_storm_soon(sd, now, lat, &day);     /* ma vagy holnap (UTC) */
+    if (p < 30 || !day) return n;
+    struct tm *g = gmtime(&day);
+    char key[64], txt[200];
+    snprintf(key, sizeof key, "gs:%04d%02d%02d", g ? g->tm_year + 1900 : 0, g ? g->tm_mon + 1 : 0, g ? g->tm_mday : 0);
+    int today = day <= now;
+    snprintf(txt, sizeof txt, today
+             ? TR("Geomágneses vihar várható ma (%d%% esély): a felső sávok gyengülhetnek", "Geomagnetic storm expected today (%d%% chance): upper bands may weaken")
+             : TR("Geomágneses vihar várható holnap (%d%% esély): a felső sávok gyengülhetnek", "Geomagnetic storm expected tomorrow (%d%% chance): upper bands may weaken"),
+             p);
     return add(out, n, max, key, txt);
 }
 

@@ -16,6 +16,9 @@
 #define CACHE_KC2G_SEC  (15 * 60)
 #define CACHE_SWPC_SEC  (5 * 60)
 #define CACHE_KPF_SEC   (60 * 60)
+/* NOAA 3 napos előrejelzés (szöveg; naponta egyszer, 22:00 UTC körül jön ki) */
+#define URL_SWPC_OUTLOOK  "https://services.swpc.noaa.gov/text/3-day-solar-geomag-predictions.txt"
+#define CACHE_OUTLOOK_SEC (3 * 60 * 60)
 
 /* Globális inicializálás / lezárás (egyszer a program elején/végén) */
 int  fetch_init(void);

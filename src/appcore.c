@@ -25,8 +25,9 @@
 #include "i18n.h"
 #include "alerts.h"
 #include "meteor.h"
+#include "outlook.h"
 
-#define AC_VERSION     "1.0"
+#define AC_VERSION     "1.0.1"
 #define DEFAULT_LOC    "JN97mm"
 #define MIN_CS         25
 #define MAX_AGE_S      (3 * 3600)
@@ -370,6 +371,16 @@ int ac_load_kp_forecast(AppCore *a, const char *json)
     return 1;
 }
 
+int ac_load_outlook(AppCore *a, const char *txt)
+{
+    if (!txt) return 0;
+    SolarData sd = a->data.solar;
+    if (parse_swpc_outlook(txt, &sd) != 0) return 0;
+    a->data.solar = sd;
+    a->data.have_outlook = 1;
+    return 1;
+}
+
 /* ---------- számítás ---------- */
 
 void ac_recompute(AppCore *a)
@@ -432,6 +443,22 @@ char *ac_state_json(AppCore *a)
         cJSON_AddNumberToObject(so, "xray_flux", d->solar.xray_flux);
     } else {
         cJSON_AddNullToObject(so, "xray");
+    }
+    /* NOAA 3 napos előrejelzés: egy sor + a teljes összefoglaló */
+    if (d->have_outlook) {
+        time_t now = time(NULL);
+        char *ot = malloc(2400);
+        char sh[160];
+        cJSON *ol = cJSON_AddObjectToObject(so, "outlook");
+        outlook_short(&d->solar, now, a->qlat, sh, sizeof sh);
+        cJSON_AddStringToObject(ol, "short", sh);
+        if (ot) {
+            outlook_text(&d->solar, now, a->qlat, ot, 2400);
+            cJSON_AddStringToObject(ol, "text", ot);
+            free(ot);
+        }
+        cJSON_AddNumberToObject(ol, "storm", outlook_storm_max(&d->solar, now, a->qlat, NULL));
+        cJSON_AddBoolToObject(ol, "usable", outlook_usable(&d->solar, now));
     }
 
     /* rétegek a QTH fölött */
@@ -634,6 +661,7 @@ char *ac_check_alerts(AppCore *a)
         Alert cur[ALERT_MAX], nw[ALERT_MAX];
         int n = alerts_collect(a->tg, a->res, a->nt, a->n_default, a->n_custom, &es, cur, ALERT_MAX);
         n = alerts_add_meteor(cur, n, ALERT_MAX, now, a->qlat, a->qlon);
+        if (a->data.have_outlook) n = alerts_add_storm(cur, n, ALERT_MAX, now, &a->data.solar, a->qlat);
         int k = alerts_new(cur, n, now, NULL, nw, ALERT_MAX);
         for (int i = 0; i < k; i++) {
             cJSON *o = cJSON_CreateObject();

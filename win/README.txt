@@ -1,5 +1,5 @@
-IonoProp 1.0 - Windows version
-==============================
+IonoProp 1.0.1 - Windows version
+================================
 
 Ionosphere map and HF band advisor for radio amateurs.
 From live ionosonde and solar data it shows which HF band is open, and
@@ -27,7 +27,8 @@ Click "More info", then "Run anyway".
 
 KEYS
 ----
-  <- ->  or mouse wheel  time: -1 / +1 hour (up to 24 hours ahead)
+  <- ->  or mouse wheel  time: -1 / +1 hour (up to 24 hours ahead);
+                         the wheel over the map zooms
   Up / Down              select a target
   M / F                  MUF / foF2 map
   1 ... 9, 0, -, =       band map: 160, 80, 60, 40, 30, 20, 17, 15,
@@ -51,12 +52,18 @@ KEYS
   A                      band-opening alerts on/off
   N                      language: Hungarian / English
   F11                    full screen on/off (Esc leaves full screen)
+  Ctrl + / Ctrl -        zoom in / out (Ctrl 0: default size)
   K                      distances: km / miles
   ?                      explanations: what the values mean
                          (or click the ? button in the header)
+  E                      propagation and solar activity: the NOAA 3-day
+                         forecast as text (or click the "3 days: ..." line
+                         under Solar activity)
   R                      refresh data now
   Q, Esc                 quit
   click on the map       new target at that point
+  wheel over the map     zoom (up to x8); drag to move,
+                         double-click: back to the whole map
 
 The program refreshes itself every 15 minutes.
 
@@ -86,7 +93,8 @@ MUF, foF2, 40, 20, 15 and 10 m).
 SCALED DISPLAYS
 ---------------
 If Windows display scaling is 125% or 150%, the program follows it and
-the text stays sharp.
+the text stays sharp. If the text is still too small or too large:
+Ctrl + zooms in, Ctrl - zooms out, Ctrl 0 resets. The choice is saved.
 
 RADIO CONTROL (FT-891)
 ----------------------

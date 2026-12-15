@@ -34,6 +34,8 @@ int  ac_load_json(AppCore *a, const char *stations, const char *f107,
 
 /* NOAA Kp-előrejelzés (noaa-planetary-k-index-forecast.json). 1 = sikerült */
 int  ac_load_kp_forecast(AppCore *a, const char *json);
+/* NOAA 3 napos előrejelzés (szöveg: 3-day-solar-geomag-predictions.txt); 1 = rendben */
+int  ac_load_outlook(AppCore *a, const char *txt);
 
 /* Időeltolás órában (0..23) és a kijelölt cél */
 void ac_set_time_offset(AppCore *a, int hours);

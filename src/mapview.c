@@ -45,19 +45,86 @@ Color grade_color(int g)
 
 /* ---------- vetület ---------- */
 
+/* A látható terület: bal szél (lon0), felső szél (lat0), szélesség és
+ * magasság fokban. Nagyításkor a középpontot úgy tartjuk, hogy a nézet ne
+ * lógjon ki a térképből (a dátumvonalon nem fordul át). */
+typedef struct { double lon0, lat0, slon, slat; } View;
+
+static double zoom_of(const MapView *mv)
+{
+    double z = mv->zoom;
+    return z < 1.0 ? 1.0 : z > MAP_ZOOM_MAX ? MAP_ZOOM_MAX : z;
+}
+
+static View view_of(const MapView *mv)
+{
+    View v;
+    double z = zoom_of(mv);
+    v.slon = 360.0 / z;
+    v.slat = (MAP_LAT_TOP - MAP_LAT_BOT) / z;
+    double cl = z > 1.0 ? mv->vlon : 0.0, ca = z > 1.0 ? mv->vlat : (MAP_LAT_TOP + MAP_LAT_BOT) / 2;
+    v.lon0 = cl - v.slon / 2;
+    if (v.lon0 < -180.0) v.lon0 = -180.0;
+    if (v.lon0 + v.slon > 180.0) v.lon0 = 180.0 - v.slon;
+    v.lat0 = ca + v.slat / 2;
+    if (v.lat0 > MAP_LAT_TOP) v.lat0 = MAP_LAT_TOP;
+    if (v.lat0 - v.slat < MAP_LAT_BOT) v.lat0 = MAP_LAT_BOT + v.slat;
+    return v;
+}
+
+/* a középpontot a kereten belülre igazítja */
+static void view_fix(MapView *mv)
+{
+    if (zoom_of(mv) <= 1.0) { mv->zoom = 1.0; mv->vlat = 0; mv->vlon = 0; return; }
+    View v = view_of(mv);
+    mv->vlon = v.lon0 + v.slon / 2;
+    mv->vlat = v.lat0 - v.slat / 2;
+}
+
+double map_zoom(const MapView *mv) { return zoom_of(mv); }
+
 void map_to_screen(const MapView *mv, double lat, double lon, double *x, double *y)
 {
-    *x = mv->x + (lon + 180.0) / 360.0 * mv->w;
-    *y = mv->y + (MAP_LAT_TOP - lat) / (MAP_LAT_TOP - MAP_LAT_BOT) * mv->h;
+    View v = view_of(mv);
+    *x = mv->x + (lon - v.lon0) / v.slon * mv->w;
+    *y = mv->y + (v.lat0 - lat) / v.slat * mv->h;
 }
 
 int screen_to_map(const MapView *mv, int x, int y, double *lat, double *lon)
 {
     if (x < mv->x || y < mv->y || x >= mv->x + mv->w || y >= mv->y + mv->h) return -1;
-    *lon = (x - mv->x + 0.5) / mv->w * 360.0 - 180.0;
-    *lat = MAP_LAT_TOP - (y - mv->y + 0.5) / mv->h * (MAP_LAT_TOP - MAP_LAT_BOT);
+    View v = view_of(mv);
+    *lon = v.lon0 + (x - mv->x + 0.5) / mv->w * v.slon;
+    *lat = v.lat0 - (y - mv->y + 0.5) / mv->h * v.slat;
     return 0;
 }
+
+void map_zoom_at(MapView *mv, int sx, int sy, double f)
+{
+    double la, lo;
+    if (screen_to_map(mv, sx, sy, &la, &lo) != 0) return;
+    double fx = (sx - mv->x + 0.5) / mv->w, fy = (sy - mv->y + 0.5) / mv->h;
+    double z = zoom_of(mv) * f;
+    if (z < 1.0) z = 1.0;
+    if (z > MAP_ZOOM_MAX) z = MAP_ZOOM_MAX;
+    /* a mutató alatti pont maradjon a mutató alatt */
+    double slon = 360.0 / z, slat = (MAP_LAT_TOP - MAP_LAT_BOT) / z;
+    mv->zoom = z;
+    mv->vlon = lo - fx * slon + slon / 2;
+    mv->vlat = la + fy * slat - slat / 2;
+    view_fix(mv);
+}
+
+void map_pan(MapView *mv, double dx, double dy)
+{
+    if (zoom_of(mv) <= 1.0 || mv->w <= 0 || mv->h <= 0) return;
+    View v = view_of(mv);
+    mv->vlon = v.lon0 + v.slon / 2 - dx / mv->w * v.slon;
+    mv->vlat = v.lat0 - v.slat / 2 + dy / mv->h * v.slat;
+    view_fix(mv);
+}
+
+void map_reset_view(MapView *mv) { mv->zoom = 1.0; mv->vlat = 0; mv->vlon = 0; }
 
 static void cell_center(int i, int j, double *lat, double *lon)
 {
@@ -257,12 +324,13 @@ void map_draw(Canvas *c, const MapView *mv, const PropData *d, const IonoModel *
     double sc = c->s > 0 ? c->s : 1.0;
     if (mv->mode >= 0 && mv->cover_valid) cover_smooth(mv, mv->mode);
     int py0 = c->cy0, py1 = c->cy1, px0 = c->cx0, px1 = c->cx1;
+    View vw = view_of(mv);
     for (int y = py0; y < py1; y++) {
         uint32_t *row = &c->px[(size_t)y * c->w];
         double ly = (y + 0.5) / sc;
-        double la = MAP_LAT_TOP - (ly - mv->y) / mv->h * (MAP_LAT_TOP - MAP_LAT_BOT);
+        double la = vw.lat0 - (ly - mv->y) / mv->h * vw.slat;
         for (int x = px0; x < px1; x++) {
-            double lo = ((x + 0.5) / sc - mv->x) / mv->w * 360.0 - 180.0;
+            double lo = vw.lon0 + ((x + 0.5) / sc - mv->x) / mv->w * vw.slon;
             Color px = row[x];
             if (mv->mode < 0) {
                 double v = grid_sample(mv->mode == MAP_MUF ? mv->muf : mv->fof2, la, lo);
@@ -284,16 +352,22 @@ void map_draw(Canvas *c, const MapView *mv, const PropData *d, const IonoModel *
         }
     }
 
-    /* fokhálózat 30 fokonként */
-    for (int lo = -150; lo < 180; lo += 30) {
-        double x, y;
-        map_to_screen(mv, 0, lo, &x, &y);
-        cv_blend_rect(c, (int)x, mv->y, 1, mv->h, COL_GRID, 120);
-    }
-    for (int la = -60; la <= 60; la += 30) {
-        double x, y;
-        map_to_screen(mv, la, 0, &x, &y);
-        cv_blend_rect(c, mv->x, (int)y, mv->w, 1, la == 0 ? 0x5a6a7e : COL_GRID, 120);
+    /* fokhálózat: 30 fokonként, nagyítva sűrűbben (10, 5 fok) */
+    {
+        double z = zoom_of(mv);
+        int st = z >= 5.0 ? 5 : z >= 2.5 ? 10 : 30;
+        for (int lo = -180 + st; lo < 180; lo += st) {
+            double x, y;
+            map_to_screen(mv, 0, lo, &x, &y);
+            if (x < mv->x || x >= mv->x + mv->w) continue;
+            cv_blend_rect(c, (int)x, mv->y, 1, mv->h, COL_GRID, lo % 30 ? 70 : 120);
+        }
+        for (int la = -60; la <= 75; la += st) {
+            double x, y;
+            map_to_screen(mv, la, 0, &x, &y);
+            if (y < mv->y || y >= mv->y + mv->h) continue;
+            cv_blend_rect(c, mv->x, (int)y, mv->w, 1, la == 0 ? 0x5a6a7e : COL_GRID, la % 30 ? 70 : 120);
+        }
     }
 
     draw_land(c, mv);
