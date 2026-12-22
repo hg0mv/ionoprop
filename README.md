@@ -388,8 +388,8 @@ PSK Reporter check (see above).
 ## Changes
 
 - **1.1:** NCDXF beacons: which one is on air now on five bands, with the
-  chance of hearing it, the path on the map and radio tuning (desktop and
-  Android)
+  chance of hearing it and the path on the map (desktop and Android); radio
+  tuning on the desktop
 - **1.0.1:** propagation and solar activity, 3 days: summary from the daily
   NOAA forecast (solar flux, storm and flare chances), alert for an expected
   storm; zoom the map with the mouse wheel, drag to move it, double-click to

@@ -1417,7 +1417,7 @@ static void draw_beacons(App *a)
     NcdxfRow row[NCDXF_BANDS];
     ncdxf_eval(&a->model, &a->data, a->qlat, a->qlon, now, a->data.beacon_st, row);
 
-    Rect r = { 16, TOP_H + 12, a->r_btn.w - 32, 268 };
+    Rect r = { 16, TOP_H + 12, a->r_btn.w - 32, 300 };
     cv_blend_rect(c, r.x, r.y, r.w, r.h, 0x0b121a, 242);
     cv_rect(c, r.x, r.y, r.w, r.h, C_ACCENT);
     int x = r.x + 18, y = r.y + 12;
@@ -1426,8 +1426,10 @@ static void draw_beacons(App *a)
     y += 32;
 
     const char *hd[] = { "MHz", TR("jeladó", "beacon"), TR("hely", "place"), TR("még", "left"),
-                         TR("irány", "bearing"), TR("táv", "distance"), TR("esély", "chance"), TR("utána", "next") };
-    static const int cw[8] = { 70, 82, 130, 50, 62, 92, 66, 70 };
+                         TR("irány", "dir."), TR("táv", "distance"), TR("esély", "chance"), TR("utána", "next") };
+    static const int base[8] = { 66, 78, 118, 46, 70, 92, 90, 68 };
+    int cw[8];
+    ncdxf_fit_columns(base, 8, r.w - 36, cw);       /* kis ablakban összébb */
     int xx = x;
     for (int k = 0; k < 8; k++) { cv_text(c, xx, y, 12, FONT_BOLD, C_DIM, hd[k]); xx += cw[k]; }
     y += 21;
@@ -1450,12 +1452,8 @@ static void draw_beacons(App *a)
         cv_text(c, xx, y, 13, FONT_NORMAL, tc, s); xx += cw[4];
         snprintf(s, sizeof s, "%.0f %s", dist_out(w->dist_km), dist_unit());
         cv_text(c, xx, y, 13, FONT_NORMAL, tc, s); xx += cw[5];
-        if (off) cv_text(c, xx, y, 13, FONT_NORMAL, C_DIM, TR("nem ad", "off air"));
-        else {
-            static const char *const G[4] = { "", "+", "++", "+++" };
-            Color col = w->grade >= 3 ? C_GOOD : w->grade > 0 ? C_WARN : C_DIM;
-            cv_text(c, xx, y, 13, FONT_BOLD, col, w->grade > 0 ? G[w->grade] : TR("zárva", "closed"));
-        }
+        Color col = off || w->grade <= 0 ? C_DIM : w->grade >= 3 ? C_GOOD : C_WARN;
+        cv_text(c, xx, y, 13, off ? FONT_NORMAL : FONT_BOLD, col, ncdxf_chance(w->status, w->grade));
         xx += cw[6];
         cv_text(c, xx, y, 13, FONT_NORMAL, C_DIM, NCDXF[w->next].call);
         y += 24;
@@ -1468,9 +1466,8 @@ static void draw_beacons(App *a)
     char note[240];
     snprintf(note, sizeof note, TR("Most %s UTC (a gép órája szerint). Kattintás: útvonal a térképen; jobb kattintás: rádió CW-ben a frekvenciára.",
                                    "Now %s UTC (by this computer's clock). Click: path on the map; right-click: tune the radio to the frequency in CW."), ts);
-    draw_wrapped(c, x, y, r.w - 36, 11, FONT_NORMAL, C_DIM, note, 15);
-    cv_text(c, x, y + 32, 11, FONT_NORMAL, C_DIM, TR("Állapot: ncdxf.org, naponta egyszer letöltve. A hallhatóság CW-re, a jeladó 100 W-jára és a saját antennádra számolt.",
-                                                     "Status: ncdxf.org, downloaded once a day. Chance is for CW, the beacon's 100 W and your antenna."));
+    y = draw_wrapped(c, x, y, r.w - 36, 11, FONT_NORMAL, C_DIM, note, 15) + 4;
+    draw_wrapped(c, x, y, r.w - 36, 11, FONT_NORMAL, C_DIM, ncdxf_status_note(a->data.beacon_st), 15);
 }
 
 /* sorra kattintás: a jeladó lesz a kijelölt pont, az útvonala látszik a térképen */

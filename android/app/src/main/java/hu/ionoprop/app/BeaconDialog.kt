@@ -24,10 +24,20 @@ class BeaconDialog(
     private val rows = ArrayList<TextView>()
     private val beacons = IntArray(BANDS) { -1 }
     private lateinit var note: TextView
+    /** az app-mag adatai (esély, irány, táv) sávonként és jeladónként */
+    private val details = HashMap<Int, JSONObject>()
+    private var noteText = ""
+    private var pending = false
 
+    /* A menetrend azonnal, a UI szálon jön, így letöltés közben is pontos;
+     * az esélyt az app-mag adja, amikor a közös szál ráér. */
     private val tick = object : Runnable {
         override fun run() {
-            engine.run({ engine.beaconsJson() }) { show(it) }
+            show()
+            if (!pending) {
+                pending = true
+                engine.run({ engine.beaconsJson() }) { keep(it) }
+            }
             // a következő egész másodperc elején
             ui.postDelayed(this, 1000 - System.currentTimeMillis() % 1000 + 20)
         }
@@ -57,6 +67,9 @@ class BeaconDialog(
             setPadding(0, pad / 2, 0, 0)
         }
         box.addView(note)
+        details.clear()
+        noteText = ""
+        pending = false
         dialog = AlertDialog.Builder(activity)
             .setTitle(L.t("NCDXF jeladók – most szól", "NCDXF beacons – on air now"))
             .setView(ScrollView(activity).apply { addView(box) })
@@ -89,22 +102,32 @@ class BeaconDialog(
         }
     }
 
-    private fun show(json: String) {
-        if (dialog == null || json.isEmpty()) return
+    private fun keep(json: String) {
+        pending = false
+        if (json.isEmpty()) return
         val o = JSONObject(json)
+        noteText = o.optString("note")
+        val arr = o.optJSONArray("rows") ?: return
+        for (i in 0 until arr.length()) {
+            val r = arr.getJSONObject(i)
+            details[i * 100 + r.optInt("beacon")] = r
+        }
+        show()
+    }
+
+    private fun show() {
+        if (dialog == null) return
+        val o = JSONObject(String(Native.nSchedule() ?: return, Charsets.UTF_8))
         val left = o.optInt("left")
         val arr = o.optJSONArray("rows") ?: return
         for (i in 0 until minOf(arr.length(), rows.size)) {
             val r = arr.getJSONObject(i)
-            beacons[i] = r.optInt("beacon", -1)
-            val off = r.optInt("status") < 0
-            val grade = r.optInt("grade")
+            val beacon = r.optInt("beacon", -1)
+            beacons[i] = beacon
+            val d = details[i * 100 + beacon]
+            val off = d != null && d.optInt("status") < 0
+            val grade = d?.optInt("grade") ?: 0
             val main = if (off) Colors.DIM else Colors.TEXT
-            val chance = when {
-                off -> L.t("nem ad", "off air")
-                grade <= 0 -> L.t("zárva", "closed")
-                else -> "+".repeat(grade)
-            }
             val chanceColor = when {
                 off || grade <= 0 -> Colors.DIM
                 grade >= 3 -> Colors.GOOD
@@ -114,16 +137,16 @@ class BeaconDialog(
             s.span("%.3f  ".format(r.optInt("khz") / 1000.0), Colors.DIM)
             s.span(r.optString("call"), main)
             s.span("  ${r.optString("place")}   ", main)
-            s.span(chance, chanceColor)
+            s.span(d?.optString("chance") ?: L.t("számolás…", "working…"), chanceColor)
             val start = s.length
-            s.span("\n${r.optInt("bearing")}° · ${r.optInt("dist")} ${r.optString("unit")} · " +
-                   L.t("még $left s · utána ${r.optString("next")}", "$left s left · next ${r.optString("next")}"), Colors.DIM)
+            val where = if (d == null) "" else "${d.optInt("bearing")}° · ${d.optInt("dist")} ${d.optString("unit")} · "
+            s.span("\n$where" + L.t("még $left s · utána ${r.optString("next")}", "$left s left · next ${r.optString("next")}"), Colors.DIM)
             s.setSpan(RelativeSizeSpan(0.8f), start, s.length, 0)
             rows[i].text = s
         }
         note.text = L.t(
-            "Most ${o.optString("utc")} UTC (a telefon órája szerint). Koppintás: útvonal a térképen.\nÁllapot: ncdxf.org, naponta egyszer letöltve. A hallhatóság CW-re, a jeladó 100 W-jára és a saját antennádra számolt.",
-            "Now ${o.optString("utc")} UTC (by the phone's clock). Tap: path on the map.\nStatus: ncdxf.org, downloaded once a day. Chance is for CW, the beacon's 100 W and your antenna.")
+            "Most ${o.optString("utc")} UTC (a telefon órája szerint). Koppintás: útvonal a térképen.\n",
+            "Now ${o.optString("utc")} UTC (by the phone's clock). Tap: path on the map.\n") + noteText
     }
 
     private fun SpannableStringBuilder.span(text: String, color: Int) {

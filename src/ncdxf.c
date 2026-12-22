@@ -1,10 +1,13 @@
 /*
  * ncdxf.c - NCDXF/IARU jeladók
  */
+#include <stdio.h>
 #include <string.h>
 
 #include "ncdxf.h"
 #include "geo.h"
+#include "i18n.h"
+#include "../third_party/cJSON.h"
 
 const Beacon NCDXF[NCDXF_BEACONS] = {
     {"4U1UN",  "New York",       "New York",     "FN30as"},
@@ -93,4 +96,53 @@ void ncdxf_eval(IonoModel *m, const PropData *d, double qlat, double qlon, time_
                                     MODE_CW, station_db_for(100, g_ant));
     }
     model_set_time(m, keep);
+}
+
+const char *ncdxf_chance(int status, int grade)
+{
+    static const char *const ON[4] = { "", "+", "++", "+++" }, *const UNK[4] = { "", "+ ?", "++ ?", "+++ ?" };
+    if (status == BCN_OFF) return TR("nem ad", "off air");
+    if (grade <= 0) return status == BCN_UNKNOWN ? TR("zárva ?", "closed ?") : TR("zárva", "closed");
+    return (status == BCN_UNKNOWN ? UNK : ON)[grade > 3 ? 3 : grade];
+}
+
+char *ncdxf_schedule_json(time_t now)
+{
+    cJSON *r = cJSON_CreateObject();
+    int sec = (int)(now % 86400);
+    char ts[24];
+    snprintf(ts, sizeof ts, "%02d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60);
+    cJSON_AddStringToObject(r, "utc", ts);
+    cJSON_AddNumberToObject(r, "left", ncdxf_seconds_left(now));
+    cJSON *rows = cJSON_AddArrayToObject(r, "rows");
+    for (int k = 0; k < NCDXF_BANDS; k++) {
+        int i = ncdxf_on_air(now, k);
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddNumberToObject(o, "khz", NCDXF_KHZ[k]);
+        cJSON_AddNumberToObject(o, "beacon", i);
+        cJSON_AddStringToObject(o, "call", NCDXF[i].call);
+        cJSON_AddStringToObject(o, "place", TR(NCDXF[i].place_hu, NCDXF[i].place_en));
+        cJSON_AddStringToObject(o, "next", NCDXF[ncdxf_on_air(now + 10, k)].call);
+        cJSON_AddItemToArray(rows, o);
+    }
+    char *s = cJSON_PrintUnformatted(r);
+    cJSON_Delete(r);
+    return s;
+}
+
+void ncdxf_fit_columns(const int *base, int n, int avail, int *out)
+{
+    int sum = 0;
+    for (int i = 0; i < n; i++) sum += base[i];
+    for (int i = 0; i < n; i++) out[i] = sum > avail ? base[i] * avail / sum : base[i];
+}
+
+const char *ncdxf_status_note(const signed char st[NCDXF_BEACONS])
+{
+    for (int i = 0; i < NCDXF_BEACONS; i++)
+        if (st[i] != BCN_UNKNOWN)
+            return TR("Állapot: ncdxf.org, naponta egyszer letöltve (? = nincs adat). A hallhatóság CW-re, a jeladó 100 W-jára és a saját antennádra számolt.",
+                      "Status: ncdxf.org, downloaded once a day (? = no data). Chance is for CW, the beacon's 100 W and your antenna.");
+    return TR("Állapot ismeretlen (az ncdxf.org listája nem érhető el): a ?-lel jelölt adó lehet, hogy most nem ad. A hallhatóság CW-re, 100 W-ra és a saját antennádra számolt.",
+              "Status unknown (the ncdxf.org list is not available): a beacon marked ? may be off air. Chance is for CW, 100 W and your antenna.");
 }

@@ -12,6 +12,7 @@
 #include <stdint.h>
 
 #include "appcore.h"
+#include "ncdxf.h"
 
 #define FN(name) Java_hu_ionoprop_app_Native_##name
 
@@ -290,6 +291,16 @@ JNIEXPORT jbyteArray JNICALL FN(nBeacons)(JNIEnv *env, jclass cls, jlong h)
 {
     (void)cls;
     char *s = ac_beacons_json(H(h), time(NULL));
+    jbyteArray r = cstr_to_bytes(env, s ? s : "");
+    free(s);
+    return r;
+}
+
+/* menetrend az app-mag nélkül: a UI szálról is hívható, letöltés közben is */
+JNIEXPORT jbyteArray JNICALL FN(nSchedule)(JNIEnv *env, jclass cls)
+{
+    (void)cls;
+    char *s = ncdxf_schedule_json(time(NULL));
     jbyteArray r = cstr_to_bytes(env, s ? s : "");
     free(s);
     return r;

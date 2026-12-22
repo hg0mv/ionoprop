@@ -404,6 +404,7 @@ char *ac_beacons_json(AppCore *a, time_t now)
     if (g) strftime(ts, sizeof ts, "%H:%M:%S", g);
     cJSON_AddStringToObject(r, "utc", ts);
     cJSON_AddNumberToObject(r, "left", ncdxf_seconds_left(now));
+    cJSON_AddStringToObject(r, "note", ncdxf_status_note(a->data.beacon_st));
     cJSON *rows = cJSON_AddArrayToObject(r, "rows");
     for (int k = 0; k < NCDXF_BANDS; k++) {
         const Beacon *b = &NCDXF[row[k].beacon];
@@ -415,6 +416,7 @@ char *ac_beacons_json(AppCore *a, time_t now)
         cJSON_AddStringToObject(o, "next", NCDXF[row[k].next].call);
         cJSON_AddNumberToObject(o, "status", row[k].status);
         cJSON_AddNumberToObject(o, "grade", row[k].grade);
+        cJSON_AddStringToObject(o, "chance", ncdxf_chance(row[k].status, row[k].grade));
         cJSON_AddNumberToObject(o, "dist", floor(dist_out(row[k].dist_km) + 0.5));
         cJSON_AddStringToObject(o, "unit", dist_unit());
         cJSON_AddNumberToObject(o, "bearing", floor(row[k].bearing + 0.5));

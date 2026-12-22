@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 #include "../src/geo.h"
+#include "../src/i18n.h"
 #include "../src/ncdxf.h"
 #include "../src/rig.h"
 #include "../src/appcore.h"
@@ -126,6 +127,46 @@ static void test_appcore(void)
     ac_free(a);
 }
 
+/* az ismeretlen állapot látszik: a "nincs lista" nem néz ki úgy, mint az "ad" */
+static void test_chance(void)
+{
+    g_lang = LANG_HU;
+    CHECK(!strcmp(ncdxf_chance(BCN_ON, 3), "+++"));
+    CHECK(!strcmp(ncdxf_chance(BCN_UNKNOWN, 3), "+++ ?"));
+    CHECK(!strcmp(ncdxf_chance(BCN_UNKNOWN, 0), "zárva ?"));
+    CHECK(!strcmp(ncdxf_chance(BCN_ON, 0), "zárva"));
+    CHECK(!strcmp(ncdxf_chance(BCN_OFF, 3), "nem ad"));
+}
+
+/* a menetrend az app-mag nélkül is lekérhető (Android: letöltés közben) */
+static void test_schedule_json(void)
+{
+    char *js = ncdxf_schedule_json(86400 + 3 * 3600 + 13);
+    cJSON *r = js ? cJSON_Parse(js) : NULL;
+    CHECK(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(r, "utc")), "03:00:13"));
+    CHECK(cJSON_GetObjectItem(r, "left")->valueint == 7);
+    cJSON *rows = cJSON_GetObjectItem(r, "rows");
+    CHECK(cJSON_GetArraySize(rows) == NCDXF_BANDS);
+    cJSON *first = cJSON_GetArrayItem(rows, 0);
+    CHECK(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(first, "call")), "VE8AT"));
+    CHECK(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(first, "next")), "W6WX"));
+    CHECK(cJSON_GetObjectItem(first, "khz")->valueint == 14100);
+    cJSON_Delete(r);
+    free(js);
+}
+
+/* kis ablakban az oszlopok összemennek, nem lógnak ki */
+static void test_columns(void)
+{
+    static const int base[4] = { 100, 200, 300, 40 };
+    int out[4];
+    ncdxf_fit_columns(base, 4, 800, out);
+    CHECK(out[0] == 100 && out[1] == 200 && out[2] == 300 && out[3] == 40);
+    ncdxf_fit_columns(base, 4, 492, out);
+    CHECK(out[0] + out[1] + out[2] + out[3] <= 492);
+    CHECK(out[0] >= 70 && out[2] >= 220);
+}
+
 int main(void)
 {
     test_schedule();
@@ -133,6 +174,9 @@ int main(void)
     test_eval();
     test_rig();
     test_appcore();
+    test_chance();
+    test_schedule_json();
+    test_columns();
     if (fails) { printf("%d hiba.\n", fails); return 1; }
     printf("NCDXF: minden teszt rendben.\n");
     return 0;

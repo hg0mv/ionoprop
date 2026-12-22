@@ -395,7 +395,8 @@ Natural Earth térképadatok (közkincs).
 ## Változások
 
 - **1.1:** NCDXF jeladók: melyik szól most az öt sávon, mekkora eséllyel
-  hallható, az útvonal a térképen és rádióhangolás (asztali és Android)
+  hallható, az útvonal a térképen (asztali és Android); rádióhangolás az
+  asztali programban
 - **1.0.1:** terjedés és napaktivitás, 3 nap: összefoglaló a NOAA napi
   előrejelzéséből (napfluxus, viharok és flerek esélye), riasztás várható
   viharra; a térkép nagyítása egérgörgővel, mozgatása húzással, dupla

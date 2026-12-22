@@ -19,6 +19,8 @@ object Native {
     @JvmStatic external fun nLoadBeacons(h: Long, csv: ByteArray?): Int
     @JvmStatic external fun nBeacons(h: Long): ByteArray?
     @JvmStatic external fun nSelectBeacon(h: Long, beacon: Int): Int
+    /** csak a menetrend; állapot nélkül, ezért bármelyik szálról hívható */
+    @JvmStatic external fun nSchedule(): ByteArray?
     @JvmStatic external fun nSetMode(h: Long, mode: Int)
     @JvmStatic external fun nSetLang(h: Long, lang: Int)
     @JvmStatic external fun nSetAlerts(h: Long, on: Boolean)

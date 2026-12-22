@@ -44,4 +44,14 @@ typedef struct {
 void ncdxf_eval(IonoModel *m, const PropData *d, double qlat, double qlon, time_t now,
                 const signed char *st, NcdxfRow row[NCDXF_BANDS]);
 
+/* Az esély szövege: "+++", "zárva", "nem ad"; ismeretlen állapotnál "?"-lel */
+const char *ncdxf_chance(int status, int grade);
+/* Megjegyzés az ablak aljára: honnan van az állapot, vagy hogy nincs lista */
+const char *ncdxf_status_note(const signed char st[NCDXF_BEACONS]);
+/* A menetrend a now időpontra, JSON-ban, az app-mag nélkül (bármelyik szálról
+ * hívható). A hívó szabadítja fel free()-vel. */
+char *ncdxf_schedule_json(time_t now);
+/* Ha az oszlopok együtt szélesebbek avail-nál, arányosan összenyomja őket */
+void ncdxf_fit_columns(const int *base, int n, int avail, int *out);
+
 #endif
