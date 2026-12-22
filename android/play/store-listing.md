@@ -53,6 +53,12 @@ MIT TUD?
   célterületeid felé kinyílik egy sáv.
 • Kezdőképernyő-widget: napaktivitás és sávjavaslat egy pillantásra.
 • Szürkevonal, napkelte/napnyugta, Kp-előrejelzés.
+• Terjedés és napaktivitás 3 napra: összefoglaló a NOAA előrejelzéséből,
+  értesítés várható geomágneses viharra.
+• Állítsd be a teljesítményed és az antennád: a sávjavaslat ehhez igazodik.
+• A valódi vételek jelerősség szerint szűrhetők.
+• Meteorraj-naptár a meteorszórásos forgalomhoz, értesítéssel.
+• Magyarázatok az értékekhez; távolság km-ben vagy mérföldben.
 • Magyar és angol nyelvű felület.
 
 KINEK SZÓL?
@@ -120,6 +126,12 @@ FEATURES
   opening towards your own targets.
 • Home screen widget: solar activity and band advice at a glance.
 • Grey line, sunrise/sunset, Kp forecast.
+• 3-day propagation and solar activity summary from the NOAA forecast,
+  with a notification when a geomagnetic storm is expected.
+• Set your power and antenna: the band advice adapts to them.
+• Filter real spots by signal strength.
+• Meteor shower calendar for meteor scatter, with notifications.
+• Explanations of the values; distances in km or miles.
 • English and Hungarian user interface.
 
 WHO IS IT FOR?
@@ -142,21 +154,27 @@ PSK Reporter, Natural Earth. Many thanks to them!
 
 ---
 
-## Kiadási megjegyzés (Release notes) – 0.8
+## Kiadási megjegyzés (Release notes) – 1.0.1
 
 A Play Console-ban az új kiadásnál, a „Kiadási megjegyzések” mezőbe
-(max. 500 karakter):
+(nyelvenként max. 500 karakter):
 
 ```
 <hu-HU>
-• Értesítés sávnyitáskor (Es 10/8/6 m, F2 8/6 m, saját célterületek)
-• Kezdőképernyő-widget
-• Angol nyelvű felület (lent a 🌐 gombbal)
+• Terjedés és napaktivitás 3 napra, értesítés várható viharra
+• Teljesítmény és antenna beállítása
+• Valódi vételek szűrése jelerősség szerint
+• Simább, többszínű sávtérkép
+• Meteorraj-naptár és magyarázatok
+• Távolság km-ben vagy mérföldben
 </hu-HU>
 <en-US>
-• Notifications on band openings (Es 10/8/6 m, F2 8/6 m, your own targets)
-• Home screen widget
-• English user interface (🌐 button at the bottom)
+• 3-day propagation and solar activity summary, storm notifications
+• Power and antenna settings
+• Filter real spots by signal strength
+• Smoother, multi-colour band map
+• Meteor shower calendar and explanations
+• Distances in km or miles
 </en-US>
 ```
 

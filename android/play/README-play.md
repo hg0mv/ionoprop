@@ -10,7 +10,7 @@ Ebben a mappában minden van, ami a Play-hez kell:
 | `icon-512.png` | az app ikonja (512×512) |
 | `feature-1024x500.png` | fejléckép a bolti oldal tetejére (1024×500) |
 
-A program 0.6-es változata már megfelel a Play előírásainak: Android 16-ot
+A program (jelenleg 1.0.1, verziókód 14) megfelel a Play előírásainak: Android 16-ot
 (API 36) céloz, és a 16 KB-os memórialapos telefonokon is fut.
 
 ---
@@ -42,7 +42,7 @@ A kész fájl: `ionoprop/android/app/release/app-release.aab` – ezt kell
 feltölteni a Play-re.
 
 Ugyanígy készül a saját kulccsal aláírt APK is (a weboldalra): a 2. lépésben
-**APK**-t válassz. A fájl neve `ionoprop-0.8.apk` lesz.
+**APK**-t válassz. A fájl neve `ionoprop-1.0.1.apk` lesz.
 
 > **Fontos:** a mostani, próbakulccsal aláírt app nem frissíthető az új
 > kulccsal aláírttal. Aki már telepítette, annak egyszer törölnie kell a régit,
@@ -65,7 +65,7 @@ Utána:
 ```
 cd ionoprop/android
 ./gradlew bundleRelease     # app/build/outputs/bundle/release/app-release.aab
-./gradlew assembleRelease   # app/build/outputs/apk/release/ionoprop-0.8.apk
+./gradlew assembleRelease   # app/build/outputs/apk/release/ionoprop-1.0.1.apk
 ```
 
 Ez a fájl jelszót tartalmaz: **soha ne oszd meg, és ne tedd fel GitHubra**
@@ -115,8 +115,8 @@ mindenki elérheti, például:
 - a saját honlapodra (pl. `https://<a-te-oldalad>/ionoprop/privacy.html`), vagy
 - GitHubra: ha ott tárolod a programot, a GitHub Pages ingyen kiteszi.
 
-Előtte írd be a fájlba a nevedet / hívójeledet és az e-mail-címedet (a
-`[hívójel]` és `[e-mail]` helyére).
+A fájlban a kapcsolat már ki van töltve (HG0MV, qsl@hg0mv.hu). Ha a
+tájékoztató változik, a weboldalra feltöltött példányt is cseréld le.
 
 ---
 
@@ -160,8 +160,8 @@ Az elfogadás után az **Éles verzió** fülön kiadhatod mindenkinek.
 
 ## 7. Frissítés később
 
-1. `app/build.gradle.kts`: növeld a `versionCode`-ot (pl. 10 → 11) és a
-   `versionName`-et (pl. `"0.8.1"`). A `versionCode`-nak mindig nagyobbnak kell
+1. `app/build.gradle.kts`: növeld a `versionCode`-ot (pl. 14 → 15) és a
+   `versionName`-et (pl. `"1.0.2"`). A `versionCode`-nak mindig nagyobbnak kell
    lennie, mint az előzőnek.
 2. **Build → Generate Signed App Bundle** – ugyanazzal a kulccsal.
 3. Play Console → **Éles verzió → Új kiadás** → feltöltés.
