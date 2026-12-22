@@ -4,10 +4,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <stdlib.h>
 
 #include "../src/geo.h"
 #include "../src/ncdxf.h"
 #include "../src/rig.h"
+#include "../src/appcore.h"
+#include "../third_party/cJSON.h"
 
 static int fails = 0;
 #define CHECK(cond) do { if (!(cond)) { printf("HIBA %s:%d: %s\n", __FILE__, __LINE__, #cond); fails++; } } while (0)
@@ -87,12 +90,49 @@ static void test_rig(void)
     CHECK(err[0] != '\0');
 }
 
+static void test_appcore(void)
+{
+    /* saját, ideiglenes könyvtár, hogy a teszt ne nyúljon a valódi fájlokhoz */
+    char tmpl[] = "/tmp/ionoprop_bcn_XXXXXX";
+    char *dir = mkdtemp(tmpl);
+    CHECK(dir != NULL);
+    AppCore *a = ac_new(dir, dir);
+    CHECK(a != NULL);
+
+    CHECK(ac_load_beacon_status(a, "<html>503</html>") == 0);
+    CHECK(ac_load_beacon_status(a, "4U1UN,OFF,4\n") == 1);
+    CHECK(ac_load_beacon_status(a, NULL) == 0);
+
+    /* az első újraszámolás előtt is működik */
+    char *js = ac_beacons_json(a, 0);
+    cJSON *r = js ? cJSON_Parse(js) : NULL;
+    cJSON *rows = cJSON_GetObjectItem(r, "rows");
+    CHECK(cJSON_GetArraySize(rows) == NCDXF_BANDS);
+    cJSON *first = cJSON_GetArrayItem(rows, 0);
+    CHECK(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(first, "call")), "4U1UN"));
+    CHECK(cJSON_GetObjectItem(first, "status")->valueint == BCN_OFF);
+    CHECK(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(r, "utc")), "00:00:00"));
+    CHECK(cJSON_GetObjectItem(r, "left")->valueint == 10);
+    cJSON_Delete(r);
+    free(js);
+
+    CHECK(ac_select_beacon(a, 99) == -1);
+    CHECK(ac_select_beacon(a, -1) == -1);
+    CHECK(ac_select_beacon(a, 0) >= 0);
+    ac_recompute(a);
+    js = ac_state_json(a);
+    CHECK(js && strstr(js, "\"4U1UN\""));       /* a jeladó a kijelölt cél neve */
+    free(js);
+    ac_free(a);
+}
+
 int main(void)
 {
     test_schedule();
     test_status();
     test_eval();
     test_rig();
+    test_appcore();
     if (fails) { printf("%d hiba.\n", fails); return 1; }
     printf("NCDXF: minden teszt rendben.\n");
     return 0;

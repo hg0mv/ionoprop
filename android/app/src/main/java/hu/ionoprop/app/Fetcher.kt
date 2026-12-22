@@ -88,6 +88,9 @@ class Fetcher(private val dir: File) {
         const val CACHE_KC2G = 15 * 60L
         const val CACHE_SWPC = 5 * 60L
         const val CACHE_KPF = 60 * 60L
+        /** NCDXF jeladók állapota; a kérésük: naponta legfeljebb egyszer */
+        const val URL_BEACONS = "https://www.ncdxf.org/beacon/IBPStatus.csv"
+        const val CACHE_BEACONS = 86400L
         const val URL_OUTLOOK = "https://services.swpc.noaa.gov/text/3-day-solar-geomag-predictions.txt"
         const val CACHE_OUTLOOK = 3 * 60 * 60L
     }

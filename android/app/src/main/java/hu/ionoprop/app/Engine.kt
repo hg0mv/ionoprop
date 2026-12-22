@@ -69,7 +69,10 @@ class Engine(context: Context) {
         // NOAA 3 napos előrejelzés (szöveg, naponta egyszer jön ki): 3 óránként elég
         val ol = fetcher.get(Fetcher.URL_OUTLOOK, "swpc_outlook.txt", Fetcher.CACHE_OUTLOOK, force)
         if (ol != null) Native.nLoadOutlook(h, ol)
-        fetcher.lastError = errBefore          // ennek a hibája nem "adathiba"
+        // jeladók állapota: kézi frissítéskor sem kérjük le újra (force = false)
+        val bc = fetcher.get(Fetcher.URL_BEACONS, "ncdxf_status.csv", Fetcher.CACHE_BEACONS, false)
+        if (bc != null) Native.nLoadBeacons(h, bc)
+        fetcher.lastError = errBefore          // ezek hibája nem "adathiba"
         lastLoadMs = System.currentTimeMillis()
         return Integer.bitCount(mask)
     }
@@ -115,6 +118,11 @@ class Engine(context: Context) {
     fun toggleLp(idx: Int) = Native.nToggleLp(h, idx)
     private fun lastNativeError(): String =
         Native.nLastError(h)?.let { String(it, Charsets.UTF_8) } ?: L.t("Hiba", "Error")
+
+    /** a jeladó-ablak sorai most (JSON) */
+    fun beaconsJson(): String = Native.nBeacons(h)?.let { String(it, Charsets.UTF_8) } ?: ""
+    /** a jeladó legyen a kijelölt cél; visszatérés: sorszám vagy -1 */
+    fun selectBeacon(beacon: Int): Int = Native.nSelectBeacon(h, beacon)
 
     fun state(): AppState? {
         val b = Native.nState(h) ?: return null

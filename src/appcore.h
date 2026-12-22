@@ -14,6 +14,7 @@
 #define IONOPROP_APPCORE_H
 
 #include <stdint.h>
+#include <time.h>
 
 typedef struct AppCore AppCore;
 
@@ -36,6 +37,14 @@ int  ac_load_json(AppCore *a, const char *stations, const char *f107,
 int  ac_load_kp_forecast(AppCore *a, const char *json);
 /* NOAA 3 napos előrejelzés (szöveg: 3-day-solar-geomag-predictions.txt); 1 = rendben */
 int  ac_load_outlook(AppCore *a, const char *txt);
+
+/* NCDXF jeladók: az állapotlista (IBPStatus.csv); 1 = volt felismert sor */
+int  ac_load_beacon_status(AppCore *a, const char *csv);
+/* Az öt sáv sora a now időpontra, JSON-ban (a hívó szabadítja fel free()-vel) */
+char *ac_beacons_json(AppCore *a, time_t now);
+/* A jeladó legyen a kijelölt cél. Visszatérés: a cél sorszáma, vagy -1.
+ * Utána ac_recompute kell. */
+int  ac_select_beacon(AppCore *a, int beacon);
 
 /* Időeltolás órában (0..23) és a kijelölt cél */
 void ac_set_time_offset(AppCore *a, int hours);

@@ -26,6 +26,7 @@
 #include "alerts.h"
 #include "meteor.h"
 #include "outlook.h"
+#include "ncdxf.h"
 
 #define AC_VERSION     "1.0.1"
 #define DEFAULT_LOC    "JN97mm"
@@ -379,6 +380,63 @@ int ac_load_outlook(AppCore *a, const char *txt)
     a->data.solar = sd;
     a->data.have_outlook = 1;
     return 1;
+}
+
+/* ---------- NCDXF jeladók ---------- */
+
+int ac_load_beacon_status(AppCore *a, const char *csv)
+{
+    signed char st[NCDXF_BEACONS];
+    if (ncdxf_parse_status(csv, st) <= 0) return 0;
+    memcpy(a->data.beacon_st, st, sizeof st);
+    return 1;
+}
+
+char *ac_beacons_json(AppCore *a, time_t now)
+{
+    if (!a->model.now) model_init(&a->model, &a->data, now, MAX_AGE_S, MIN_CS);
+    NcdxfRow row[NCDXF_BANDS];
+    ncdxf_eval(&a->model, &a->data, a->qlat, a->qlon, now, a->data.beacon_st, row);
+
+    cJSON *r = cJSON_CreateObject();
+    char ts[16] = "";
+    struct tm *g = gmtime(&now);
+    if (g) strftime(ts, sizeof ts, "%H:%M:%S", g);
+    cJSON_AddStringToObject(r, "utc", ts);
+    cJSON_AddNumberToObject(r, "left", ncdxf_seconds_left(now));
+    cJSON *rows = cJSON_AddArrayToObject(r, "rows");
+    for (int k = 0; k < NCDXF_BANDS; k++) {
+        const Beacon *b = &NCDXF[row[k].beacon];
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddNumberToObject(o, "khz", NCDXF_KHZ[k]);
+        cJSON_AddNumberToObject(o, "beacon", row[k].beacon);
+        cJSON_AddStringToObject(o, "call", b->call);
+        cJSON_AddStringToObject(o, "place", TR(b->place_hu, b->place_en));
+        cJSON_AddStringToObject(o, "next", NCDXF[row[k].next].call);
+        cJSON_AddNumberToObject(o, "status", row[k].status);
+        cJSON_AddNumberToObject(o, "grade", row[k].grade);
+        cJSON_AddNumberToObject(o, "dist", floor(dist_out(row[k].dist_km) + 0.5));
+        cJSON_AddStringToObject(o, "unit", dist_unit());
+        cJSON_AddNumberToObject(o, "bearing", floor(row[k].bearing + 0.5));
+        cJSON_AddItemToArray(rows, o);
+    }
+    char *s = cJSON_PrintUnformatted(r);
+    cJSON_Delete(r);
+    return s;
+}
+
+int ac_select_beacon(AppCore *a, int beacon)
+{
+    if (beacon < 0 || beacon >= NCDXF_BEACONS) return -1;
+    int idx = a->n_default + a->n_custom;
+    Target *t = &a->tg[idx];
+    memset(t, 0, sizeof *t);
+    if (locator_to_latlon(NCDXF[beacon].grid, &t->lat, &t->lon) != 0) return -1;
+    t->nvis = distance_km(a->qlat, a->qlon, t->lat, t->lon) < 300.0;
+    snprintf(t->name, sizeof t->name, "%s", NCDXF[beacon].call);
+    a->nt = idx + 1;
+    a->sel = idx;
+    return idx;
 }
 
 /* ---------- számítás ---------- */

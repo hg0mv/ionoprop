@@ -111,6 +111,8 @@ class MainActivity : Activity() {
         }
     }
 
+    private val beaconDialog by lazy { BeaconDialog(this, engine) { update(full = true, mapAlso = true) } }
+
     override fun onResume() {
         super.onResume()
         resumed = true
@@ -122,6 +124,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        beaconDialog.close()
         resumed = false
         ui.removeCallbacks(tick)
         // háttérben nem gyűjtünk (akkumulátor)
@@ -765,6 +768,8 @@ class MainActivity : Activity() {
         solarView = panelText()
         solarView.setOnClickListener { showOutlook() }
         content.addView(solarView, lp(top = 8f))
+        content.addView(smallButton(L.t("Jeladók (NCDXF) »", "Beacons (NCDXF) »")) { beaconDialog.open() },
+            lp(w = ViewGroup.LayoutParams.WRAP_CONTENT, top = 4f))
         layersView = panelText()
         content.addView(layersView, lp(top = 6f))
         recView = panelText()

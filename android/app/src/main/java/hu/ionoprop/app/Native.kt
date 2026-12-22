@@ -16,6 +16,9 @@ object Native {
     @JvmStatic external fun nLoad(h: Long, stations: ByteArray?, f107: ByteArray?, kp: ByteArray?, xray: ByteArray?): Int
     @JvmStatic external fun nLoadKpForecast(h: Long, json: ByteArray?): Int
     @JvmStatic external fun nLoadOutlook(h: Long, txt: ByteArray?): Int
+    @JvmStatic external fun nLoadBeacons(h: Long, csv: ByteArray?): Int
+    @JvmStatic external fun nBeacons(h: Long): ByteArray?
+    @JvmStatic external fun nSelectBeacon(h: Long, beacon: Int): Int
     @JvmStatic external fun nSetMode(h: Long, mode: Int)
     @JvmStatic external fun nSetLang(h: Long, lang: Int)
     @JvmStatic external fun nSetAlerts(h: Long, on: Boolean)

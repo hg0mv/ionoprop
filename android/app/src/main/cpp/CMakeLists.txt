@@ -29,6 +29,7 @@ add_library(ionoprop SHARED
     ${SRC}/i18n.c
     ${SRC}/meteor.c
     ${SRC}/outlook.c
+    ${SRC}/ncdxf.c
     ${ROOT}/third_party/cJSON.c
 )
 

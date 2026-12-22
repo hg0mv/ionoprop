@@ -7,6 +7,7 @@
  */
 #include <jni.h>
 #include <stdlib.h>
+#include <time.h>
 #include <string.h>
 #include <stdint.h>
 
@@ -91,6 +92,21 @@ JNIEXPORT jint JNICALL FN(nLoadKpForecast)(JNIEnv *env, jclass cls, jlong h, jby
     int r = s ? ac_load_kp_forecast(H(h), s) : 0;
     free(s);
     return r;
+}
+
+JNIEXPORT jint JNICALL FN(nLoadBeacons)(JNIEnv *env, jclass cls, jlong h, jbyteArray csv)
+{
+    (void)cls;
+    char *s = bytes_to_cstr(env, csv);
+    int r = s ? ac_load_beacon_status(H(h), s) : 0;
+    free(s);
+    return r;
+}
+
+JNIEXPORT jint JNICALL FN(nSelectBeacon)(JNIEnv *env, jclass cls, jlong h, jint beacon)
+{
+    (void)env; (void)cls;
+    return ac_select_beacon(H(h), beacon);
 }
 
 JNIEXPORT jint JNICALL FN(nLoadOutlook)(JNIEnv *env, jclass cls, jlong h, jbyteArray txt)
@@ -268,4 +284,13 @@ JNIEXPORT jbyteArray JNICALL FN(nHelpText)(JNIEnv *env, jclass cls)
 {
     (void)cls;
     return cstr_to_bytes(env, ac_help_text());
+}
+
+JNIEXPORT jbyteArray JNICALL FN(nBeacons)(JNIEnv *env, jclass cls, jlong h)
+{
+    (void)cls;
+    char *s = ac_beacons_json(H(h), time(NULL));
+    jbyteArray r = cstr_to_bytes(env, s ? s : "");
+    free(s);
+    return r;
 }
