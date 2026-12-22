@@ -28,7 +28,7 @@
 #include "outlook.h"
 #include "ncdxf.h"
 
-#define AC_VERSION     "1.0.1"
+#define AC_VERSION     "1.1"
 #define DEFAULT_LOC    "JN97mm"
 #define MIN_CS         25
 #define MAX_AGE_S      (3 * 3600)

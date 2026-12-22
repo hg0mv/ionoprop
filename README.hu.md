@@ -1,4 +1,4 @@
-# IonoProp 1.0.1 – ionoszféra-térkép, sávjavaslat, ellenőrzés valódi vételekkel
+# IonoProp 1.1 – ionoszféra-térkép, sávjavaslat, ellenőrzés valódi vételekkel
 
 *English: [README.md](README.md)*
 
@@ -17,6 +17,7 @@ megmondja, hol érdemes rádiózni.
 | Röntgenfluxus, fler-osztály (GOES, 0,1–0,8 nm) | NOAA SWPC | 5 percenként |
 | Kp-előrejelzés (3 nap, 3 órás szakaszok) | NOAA SWPC | óránként |
 | 3 napos előrejelzés: napfluxus, viharok és flerek esélye | NOAA SWPC (3-day-solar-geomag-predictions) | 3 óránként |
+| NCDXF jeladók állapota (a 18 közül melyik ad) | ncdxf.org (IBPStatus.csv) | naponta egyszer |
 
 A letöltött fájlok a `~/.cache/ionoprop/` könyvtárba kerülnek. Ha a fájl
 még friss, a program nem tölti le újra (a KC2G kéri, hogy ne terheljük a
@@ -77,7 +78,7 @@ Linuxon fordítható Windowsra (keresztfordítás), MinGW-w64-gyel:
 ```
 sudo apt install mingw-w64 zip
 make windows     # win/IonoProp.exe és win/ionoprop-cli.exe
-make win-zip     # win/IonoProp-1.0.1-windows.zip (a két program + OLVASSEL.txt + README.txt)
+make win-zip     # win/IonoProp-1.1-windows.zip (a két program + OLVASSEL.txt + README.txt)
 ```
 
 Mindkét `.exe` egyetlen fájl, külön DLL és telepítés nem kell hozzájuk
@@ -251,6 +252,7 @@ működik, ilyenkor az az egy futás azzal a lokátorral megy (nem menti el).
 | k | távolság: km / mérföld |
 | ?, vagy kattintás a „?” gombra | magyarázatok az értékekhez |
 | e, vagy kattintás a „3 nap: …” sorra | terjedés és napaktivitás: NOAA 3 napos összefoglaló |
+| b, vagy kattintás a „Jeladók »” feliratra | NCDXF jeladók: melyik szól most 20, 17, 15, 12 és 10 m-en, merre és milyen messze, mekkora eséllyel hallható (CW, 100 W, a saját antennád); sorra kattintva az útvonal, jobb kattintásra a rádió odaáll |
 | F11 | teljes képernyő be/ki |
 | Ctrl + / Ctrl - / Ctrl 0 | nagyítás / kicsinyítés / alapméret (megjegyzi) |
 | Esc | teljes képernyőn: kilépés a teljes képernyőből; különben a programból |
@@ -392,6 +394,8 @@ Natural Earth térképadatok (közkincs).
 
 ## Változások
 
+- **1.1:** NCDXF jeladók: melyik szól most az öt sávon, mekkora eséllyel
+  hallható, az útvonal a térképen és rádióhangolás (asztali és Android)
 - **1.0.1:** terjedés és napaktivitás, 3 nap: összefoglaló a NOAA napi
   előrejelzéséből (napfluxus, viharok és flerek esélye), riasztás várható
   viharra; a térkép nagyítása egérgörgővel, mozgatása húzással, dupla

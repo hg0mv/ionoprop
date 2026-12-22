@@ -1,4 +1,4 @@
-IonoProp 1.0.1 - Windows version
+IonoProp 1.1 - Windows version
 ================================
 
 Ionosphere map and HF band advisor for radio amateurs.
@@ -56,6 +56,9 @@ KEYS
   K                      distances: km / miles
   ?                      explanations: what the values mean
                          (or click the ? button in the header)
+  B                      NCDXF beacons: which one is on air now on the five
+                         bands and the chance of hearing it (or click
+                         "Beacons »")
   E                      propagation and solar activity: the NOAA 3-day
                          forecast as text (or click the "3 days: ..." line
                          under Solar activity)

@@ -41,7 +41,7 @@ Ha az Android Studio felajánlja az Android Gradle Plugin frissítését
 
 A kész fájl:
 ```
-ionoprop/android/app/build/outputs/apk/debug/ionoprop-1.0.1-debug.apk
+ionoprop/android/app/build/outputs/apk/debug/ionoprop-1.1-debug.apk
 ```
 
 Parancssorból is megy (ha az SDK útvonala be van állítva a
@@ -60,7 +60,7 @@ a Fejlesztői beállításokban az **USB-hibakeresést**. Csatlakoztasd a
 telefont, az Android Studióban válaszd ki fent, és nyomd meg a zöld
 **▶ Run** gombot.
 
-**B) Fájlként:** másold át az `ionoprop-1.0.1-debug.apk`-t a telefonra, és nyisd
+**B) Fájlként:** másold át az `ionoprop-1.1-debug.apk`-t a telefonra, és nyisd
 meg. A telefon megkérdezi, hogy engedélyezed-e az ismeretlen forrásból
 származó alkalmazások telepítését – engedélyezd.
 
@@ -122,6 +122,9 @@ Küldd el a **Build** ablak (alul) első piros hibaüzenetét. Gyakori esetek:
   magasan áll (meteorszórás 6 és 2 m-en). A csúcs körül értesítés is jön, ha
   az értesítés be van kapcsolva.
 - **Magyarázatok:** lent a „❓ Mit jelentenek az értékek?” gomb.
+- **NCDXF jeladók:** a Napaktivitás alatti „Jeladók (NCDXF) »” gomb mutatja,
+  melyik jeladó szól most 20, 17, 15, 12 és 10 m-en, és mekkora eséllyel
+  hallható. Sorra koppintva az útvonala látszik a térképen.
 - **Terjedés és napaktivitás, 3 nap:** a Napaktivitás alatt a „3 nap: …” sor;
   a panelre koppintva a NOAA napi előrejelzéséből írt összefoglaló jön fel
   (napfluxus, viharok és flerek esélye, és mit jelent ez a rádiózásra). Ha

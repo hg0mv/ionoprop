@@ -1,4 +1,4 @@
-# IonoProp 1.0.1 – ionosphere map, HF band advisor, checked against real spots
+# IonoProp 1.1 – ionosphere map, HF band advisor, checked against real spots
 
 *Magyar leírás: [README.hu.md](README.hu.md)*
 
@@ -20,6 +20,7 @@ free, with no ads and no registration.
 | X-ray flux, flare class (GOES, 0.1–0.8 nm) | NOAA SWPC | every 5 min |
 | Kp forecast (3 days, 3-hour blocks) | NOAA SWPC | hourly |
 | 3-day outlook: solar flux, storm and flare chances | NOAA SWPC (3-day-solar-geomag-predictions) | every 3 hours |
+| NCDXF beacon status (which of the 18 beacons are on air) | ncdxf.org (IBPStatus.csv) | once a day |
 
 Downloaded files go to `~/.cache/ionoprop/`. While a file is still fresh
 the program does not download it again (KC2G asks users not to overload
@@ -79,7 +80,7 @@ It is cross-compiled on Linux with MinGW-w64:
 ```
 sudo apt install mingw-w64 zip
 make windows     # win/IonoProp.exe and win/ionoprop-cli.exe
-make win-zip     # win/IonoProp-1.0.1-windows.zip (both programs + OLVASSEL.txt + README.txt)
+make win-zip     # win/IonoProp-1.1-windows.zip (both programs + OLVASSEL.txt + README.txt)
 ```
 
 Each `.exe` is a single file, with no DLLs and no installer
@@ -251,6 +252,7 @@ that one run and is not saved.
 | k | distances: km / miles |
 | ?, or click the "?" button | explanations of the values |
 | e, or click the "3 days: …" line | propagation and solar activity: NOAA 3-day summary |
+| b, or click “Beacons »” | NCDXF beacons: which one is on air now on 20, 17, 15, 12 and 10 m, direction, distance and the chance of hearing it (CW, 100 W, your antenna); click a row for the path, right-click to tune the radio |
 | F11 | full screen on/off |
 | Ctrl + / Ctrl - / Ctrl 0 | zoom in / out / default size (saved) |
 | Esc | in full screen: leave full screen; otherwise quit |
@@ -385,6 +387,9 @@ PSK Reporter check (see above).
 
 ## Changes
 
+- **1.1:** NCDXF beacons: which one is on air now on five bands, with the
+  chance of hearing it, the path on the map and radio tuning (desktop and
+  Android)
 - **1.0.1:** propagation and solar activity, 3 days: summary from the daily
   NOAA forecast (solar flux, storm and flare chances), alert for an expected
   storm; zoom the map with the mouse wheel, drag to move it, double-click to

@@ -47,7 +47,7 @@
 #include "outlook.h"
 #include "ncdxf.h"
 
-#define VERSION "1.0.1"
+#define VERSION "1.1"
 #define DEFAULT_LOCATOR "JN97mm"
 #define RELOAD_SEC (15 * 60)
 

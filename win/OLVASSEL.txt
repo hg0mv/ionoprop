@@ -1,4 +1,4 @@
-﻿IonoProp 1.0.1 – Windows-változat
+﻿IonoProp 1.1 – Windows-változat
 =================================
 
 Ionoszféra-térkép és sávjavaslat rádióamatőröknek.
@@ -55,6 +55,9 @@ HASZNÁLAT
   K                     távolság: km / mérföld
   ?                     magyarázatok: mit jelentenek az értékek
                         (vagy kattintás a fejlécben a ? gombra)
+  B                     NCDXF jeladók: melyik szól most az öt sávon, és
+                        mekkora eséllyel hallható (vagy kattintás a
+                        „Jeladók »” feliratra)
   E                     terjedés és napaktivitás: a NOAA 3 napos
                         előrejelzése szövegesen (vagy kattintás a
                         „3 nap: …” sorra a Napaktivitás alatt)
