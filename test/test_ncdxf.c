@@ -33,10 +33,57 @@ static void test_status(void)
     CHECK(ncdxf_parse_status(NULL, st) == 0);
 }
 
+static PropData pd;
+static IonoModel im;
+
+static void test_eval(void)
+{
+    double qlat, qlon;
+    CHECK(locator_to_latlon("KN07sp", &qlat, &qlon) == 0);
+    time_t now = 1798000000;                     /* 2026. december */
+    model_init(&im, &pd, now, 3 * 3600, 25);
+
+    /* a modell ideje a hívás után ugyanaz, mint előtte (előretolt időcsúszka) */
+    model_set_time(&im, now + 5 * 3600);
+    NcdxfRow row[NCDXF_BANDS];
+    ncdxf_eval(&im, &pd, qlat, qlon, now, NULL, row);
+    CHECK(im.t == now + 5 * 3600);
+    for (int k = 0; k < NCDXF_BANDS; k++) {
+        CHECK(row[k].beacon == ncdxf_on_air(now, k));
+        CHECK(row[k].next == ncdxf_on_air(now + 10, k));
+        CHECK(row[k].status == BCN_UNKNOWN);
+        CHECK(row[k].grade >= 0 && row[k].grade <= 3);
+        CHECK(row[k].dist_km > 0 && isfinite(row[k].bearing));
+    }
+
+    /* a saját üzemmód és teljesítmény nem számít */
+    NcdxfRow a[NCDXF_BANDS], b[NCDXF_BANDS];
+    for (int i = 0; i < NCDXF_BEACONS; i++) {
+        time_t t = now - now % 180 + i * 10;
+        g_mode = MODE_SSB; g_power_w = 5;
+        ncdxf_eval(&im, &pd, qlat, qlon, t, NULL, a);
+        g_mode = MODE_FT8; g_power_w = 1000;
+        ncdxf_eval(&im, &pd, qlat, qlon, t, NULL, b);
+        for (int k = 0; k < NCDXF_BANDS; k++) CHECK(a[k].grade == b[k].grade);
+    }
+    g_mode = MODE_SSB; g_power_w = 100;
+
+    /* állapot átadása, és QTH közvetlenül egy jeladó mellett (OH2B, 20 m) */
+    signed char st[NCDXF_BEACONS] = { 0 };
+    st[13] = BCN_OFF;
+    CHECK(locator_to_latlon(NCDXF[13].grid, &qlat, &qlon) == 0);
+    time_t t = now - now % 180 + 130;
+    ncdxf_eval(&im, &pd, qlat, qlon, t, st, row);
+    CHECK(row[0].beacon == 13 && row[0].status == BCN_OFF);
+    CHECK(row[0].dist_km < 10 && isfinite(row[0].bearing));
+    CHECK(row[0].grade >= 0 && row[0].grade <= 3);
+}
+
 int main(void)
 {
     test_schedule();
     test_status();
+    test_eval();
     if (fails) { printf("%d hiba.\n", fails); return 1; }
     printf("NCDXF: minden teszt rendben.\n");
     return 0;

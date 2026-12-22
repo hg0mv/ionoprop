@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "ncdxf.h"
+#include "geo.h"
 
 const Beacon NCDXF[NCDXF_BEACONS] = {
     {"4U1UN",  "New York",       "New York",     "FN30as"},
@@ -63,4 +64,33 @@ int ncdxf_parse_status(const char *csv, signed char st[NCDXF_BEACONS])
         line += strspn(line, "\r\n");
     }
     return n;
+}
+
+void ncdxf_eval(IonoModel *m, const PropData *d, double qlat, double qlon, time_t now,
+                const signed char *st, NcdxfRow row[NCDXF_BANDS])
+{
+    time_t keep = m->t;
+    model_set_time(m, now);
+    for (int k = 0; k < NCDXF_BANDS; k++) {
+        NcdxfRow *w = &row[k];
+        w->beacon = ncdxf_on_air(now, k);
+        w->next = ncdxf_on_air(now + 10, k);
+        w->status = st ? st[w->beacon] : BCN_UNKNOWN;
+
+        Target t;
+        memset(&t, 0, sizeof t);
+        locator_to_latlon(NCDXF[w->beacon].grid, &t.lat, &t.lon);
+        w->dist_km = distance_km(qlat, qlon, t.lat, t.lon);
+        w->bearing = bearing_deg(qlat, qlon, t.lat, t.lon);
+        t.nvis = w->dist_km < 300.0;
+
+        PathResult r;
+        predict_path(m, d, qlat, qlon, &t, &r);
+        double f = NCDXF_KHZ[k] / 1000.0, ratio, absorb;
+        predict_at_freq(&r, f, &ratio, &absorb);
+        int flare = r.haf_eff > 0 && f < r.haf_eff;
+        w->grade = predict_grade_st(ratio, absorb, r.polar_pen, flare,
+                                    MODE_CW, station_db_for(100, g_ant));
+    }
+    model_set_time(m, keep);
 }

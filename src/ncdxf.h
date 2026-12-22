@@ -30,4 +30,18 @@ int ncdxf_seconds_left(time_t t);
  * Visszatérés: felismert jeladók száma, 0 = semmi. */
 int ncdxf_parse_status(const char *csv, signed char st[NCDXF_BEACONS]);
 
+/* Egy sáv sora a jeladó-ablakban */
+typedef struct {
+    int    beacon, next;      /* most szól, utána jön */
+    int    status;            /* BCN_* */
+    int    grade;             /* 0..3, mint a táblázatban */
+    double dist_km, bearing;
+} NcdxfRow;
+
+/* Az öt sor a now időpontra. A hallhatóság CW-re, a jeladó 100 W-jára és a
+ * saját antennára vonatkozik. st lehet NULL = minden állapot ismeretlen.
+ * A modell kiértékelési ideje a végén visszaáll. */
+void ncdxf_eval(IonoModel *m, const PropData *d, double qlat, double qlon, time_t now,
+                const signed char *st, NcdxfRow row[NCDXF_BANDS]);
+
 #endif
