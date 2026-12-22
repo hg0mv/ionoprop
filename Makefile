@@ -75,7 +75,7 @@ ESTEST = $(VALID) src/alerts.c src/spots.c src/targets.c src/canvas.c src/mapvie
 test/test_es: test/test_es.c $(ESTEST) src/*.h
 	$(CC) $(CFLAGS) -DIONOPROP_NO_PSK -DIONOPROP_NO_FONT -o $@ test/test_es.c $(ESTEST) -lm
 
-NCDXF_T = $(CALC) src/ncdxf.c
+NCDXF_T = $(CALC) src/ncdxf.c src/rig.c
 test/test_ncdxf: test/test_ncdxf.c $(NCDXF_T) src/*.h
 	$(CC) $(CFLAGS) -o $@ test/test_ncdxf.c $(NCDXF_T) -lm
 

@@ -81,6 +81,7 @@ const char *help_text(void)
 "SSB / CW / FT8 - a CW kb. 8 dB-lel, az FT8 kb. 16 dB-lel gyengébb jelet is visz, ezért velük több sáv nyitott.\n"
 "Teljesítmény, antenna - asztalon a fejlécben (W és O billentyű), Androidon lent az Állomás sorban állítható. A 100 W-os dipólhoz képest pl. 10 W 10 dB-lel, egy rövid beltéri antenna kb. 10 dB-lel gyengébb, egy nagy yagi kb. 9 dB-lel erősebb: ennyivel kevesebb vagy több elnyelést bír el a jel.\n"
 "Meteorraj, ZHR - meteorszórás: a meteorok ionizált nyoma másodpercekre visszaveri a 6 és 2 m-es jeleket (500-2000 km). A ZHR az óránkénti meteorszám a csúcson. Akkor jó, ha a rádiáns (ahonnan a meteorok jönnek) fent van: a sor végén az UTC-órák, amikor a QTH-ról legalább 25 fokon áll.\n"
+"NCDXF jeladók (b) - 18 adó öt sávon, felváltva, 10 másodpercenként. Ha hallod őket, a sáv nyitva van arra. A négy vonás 100, 10, 1 és 0,1 W-tal szól.\n"
 "Szürkevonal - a napkelte és napnyugta sávja. Itt az alsó sávokon gyakran különösen jó a terjedés.",
 "SFI - solar flux (10.7 cm): how strongly the Sun ionizes the atmosphere. Around 70 is low, above 150 is high. The higher it is, the higher the bands that open.\n"
 "Kp - disturbance of the Earth's magnetic field, 0 to 9. 0-2 quiet, 3-4 unsettled, 5 and above a geomagnetic storm: polar paths and the upper bands get weaker.\n"
@@ -96,5 +97,6 @@ const char *help_text(void)
 "SSB / CW / FT8 - CW copes with about 8 dB and FT8 with about 16 dB weaker signals, so more bands are open with them.\n"
 "Power, antenna - set in the header on the desktop (W and O keys), on Android in the Station row at the bottom. Compared with 100 W into a dipole, e.g. 10 W is 10 dB weaker, a short indoor antenna about 10 dB weaker, a big yagi about 9 dB stronger: the signal copes with that much less or more absorption.\n"
 "Meteor shower, ZHR - meteor scatter: the ionized trails of meteors reflect 6 and 2 m signals for seconds (500-2000 km). ZHR is the hourly meteor rate at the peak. Best when the radiant (where the meteors come from) is up: the UTC hours at the end of the line are when it stands at least 25 degrees high at your QTH.\n"
+"NCDXF beacons (b) - 18 transmitters on five bands, taking turns every 10 seconds. If you hear one, the band is open that way. The four dashes are sent at 100, 10, 1 and 0.1 W.\n"
 "Grey line - the band of sunrise and sunset. Propagation on the low bands is often especially good here.");
 }

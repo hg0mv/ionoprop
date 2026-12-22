@@ -71,6 +71,7 @@ typedef struct {
     IonoStation st[IONO_MAX_STATIONS];
     int         count;
     SolarData   solar;
+    signed char beacon_st[18];  /* NCDXF jeladók: BCN_* (0 = ismeretlen) */
     int         have_stations; /* 1, ha sikerült betölteni */
     int         have_sfi, have_kp, have_xray, have_kpf, have_outlook;
 } PropData;

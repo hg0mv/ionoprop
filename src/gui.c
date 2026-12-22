@@ -45,6 +45,7 @@
 #include "alerts.h"
 #include "meteor.h"
 #include "outlook.h"
+#include "ncdxf.h"
 
 #define VERSION "1.0.1"
 #define DEFAULT_LOCATOR "JN97mm"
@@ -159,6 +160,10 @@ typedef struct {
     int        last_cx, last_cy;
     Rect       r_zoom;         /* a nagyítás jelzése a térkép sarkában (kattintásra vissza) */
     Rect       r_outlook;      /* a „3 nap: ...” sor a Napaktivitás alatt */
+    int        show_beacons;   /* az NCDXF jeladók ablaka látszik */
+    Rect       r_beacons;      /* „Jeladók »” a Napaktivitás címsorában */
+    Rect       r_bcn[NCDXF_BANDS];   /* az ablak sorai */
+    time_t     bcn_drawn;      /* melyik másodpercre rajzoltuk */
 
     /* rádió (CAT) */
     Rig       *rig;
@@ -669,6 +674,12 @@ static void draw_side(App *a)
     /* --- napaktivitás --- */
     panel(c, (Rect){ r.x + 4, y - 4, r.w - 10, 107 });
     cv_text(c, x, y, 14, FONT_BOLD, C_HEAD, TR("Napaktivitás", "Solar activity"));
+    {
+        const char *bl = TR("Jeladók »", "Beacons »");
+        int bw = text_width(13, FONT_BOLD, bl);
+        cv_text(c, x + w - bw, y, 13, FONT_BOLD, C_ACCENT, bl);
+        a->r_beacons = (Rect){ x + w - bw - 4, y - 3, bw + 8, 20 };
+    }
     y += 22;
     if (d->have_sfi) {
         Color col = d->solar.sfi < 80 ? C_BAD : d->solar.sfi < 120 ? C_WARN : C_GOOD;
@@ -1395,6 +1406,101 @@ static void draw_outlook(App *a)
     draw_wrapped(c, x, y, w, 11, FONT_NORMAL, C_DIM, note, 15);
 }
 
+/* NCDXF jeladók: melyik szól most az öt sávon, és hallható-e */
+static void draw_beacons(App *a)
+{
+    memset(a->r_bcn, 0, sizeof a->r_bcn);
+    if (!a->show_beacons) return;
+    Canvas *c = &a->cv;
+    time_t now = time(NULL);
+    a->bcn_drawn = now;
+    NcdxfRow row[NCDXF_BANDS];
+    ncdxf_eval(&a->model, &a->data, a->qlat, a->qlon, now, a->data.beacon_st, row);
+
+    Rect r = { 16, TOP_H + 12, a->r_btn.w - 32, 268 };
+    cv_blend_rect(c, r.x, r.y, r.w, r.h, 0x0b121a, 242);
+    cv_rect(c, r.x, r.y, r.w, r.h, C_ACCENT);
+    int x = r.x + 18, y = r.y + 12;
+    int tx = x + cv_text(c, x, y, 15, FONT_BOLD, C_HEAD, TR("NCDXF jeladók – most szól", "NCDXF beacons – on air now")) + 14;
+    cv_text(c, tx, y + 3, 11, FONT_NORMAL, C_DIM, TR("(kattints mellé vagy b a bezáráshoz)", "(click outside or b to close)"));
+    y += 32;
+
+    const char *hd[] = { "MHz", TR("jeladó", "beacon"), TR("hely", "place"), TR("még", "left"),
+                         TR("irány", "bearing"), TR("táv", "distance"), TR("esély", "chance"), TR("utána", "next") };
+    static const int cw[8] = { 70, 82, 130, 50, 62, 92, 66, 70 };
+    int xx = x;
+    for (int k = 0; k < 8; k++) { cv_text(c, xx, y, 12, FONT_BOLD, C_DIM, hd[k]); xx += cw[k]; }
+    y += 21;
+
+    for (int k = 0; k < NCDXF_BANDS; k++) {
+        const NcdxfRow *w = &row[k];
+        const Beacon *bc = &NCDXF[w->beacon];
+        int off = w->status == BCN_OFF;
+        Color tc = off ? C_DIM : C_TEXT;
+        char s[48];
+        a->r_bcn[k] = (Rect){ r.x + 6, y - 4, r.w - 12, 24 };
+        xx = x;
+        snprintf(s, sizeof s, "%.3f", NCDXF_KHZ[k] / 1000.0);
+        cv_text(c, xx, y, 13, FONT_NORMAL, tc, s); xx += cw[0];
+        cv_text(c, xx, y, 13, FONT_BOLD, tc, bc->call); xx += cw[1];
+        cv_text(c, xx, y, 13, FONT_NORMAL, tc, TR(bc->place_hu, bc->place_en)); xx += cw[2];
+        snprintf(s, sizeof s, "%d s", ncdxf_seconds_left(now));
+        cv_text(c, xx, y, 13, FONT_NORMAL, tc, s); xx += cw[3];
+        snprintf(s, sizeof s, "%.0f°", w->bearing);
+        cv_text(c, xx, y, 13, FONT_NORMAL, tc, s); xx += cw[4];
+        snprintf(s, sizeof s, "%.0f %s", dist_out(w->dist_km), dist_unit());
+        cv_text(c, xx, y, 13, FONT_NORMAL, tc, s); xx += cw[5];
+        if (off) cv_text(c, xx, y, 13, FONT_NORMAL, C_DIM, TR("nem ad", "off air"));
+        else {
+            static const char *const G[4] = { "", "+", "++", "+++" };
+            Color col = w->grade >= 3 ? C_GOOD : w->grade > 0 ? C_WARN : C_DIM;
+            cv_text(c, xx, y, 13, FONT_BOLD, col, w->grade > 0 ? G[w->grade] : TR("zárva", "closed"));
+        }
+        xx += cw[6];
+        cv_text(c, xx, y, 13, FONT_NORMAL, C_DIM, NCDXF[w->next].call);
+        y += 24;
+    }
+
+    y += 8;
+    struct tm *g = gmtime(&now);
+    char ts[16] = "";
+    if (g) strftime(ts, sizeof ts, "%H:%M:%S", g);
+    char note[240];
+    snprintf(note, sizeof note, TR("Most %s UTC (a gép órája szerint). Kattintás: útvonal a térképen; jobb kattintás: rádió CW-ben a frekvenciára.",
+                                   "Now %s UTC (by this computer's clock). Click: path on the map; right-click: tune the radio to the frequency in CW."), ts);
+    draw_wrapped(c, x, y, r.w - 36, 11, FONT_NORMAL, C_DIM, note, 15);
+    cv_text(c, x, y + 32, 11, FONT_NORMAL, C_DIM, TR("Állapot: ncdxf.org, naponta egyszer letöltve. A hallhatóság CW-re, a jeladó 100 W-jára és a saját antennádra számolt.",
+                                                     "Status: ncdxf.org, downloaded once a day. Chance is for CW, the beacon's 100 W and your antenna."));
+}
+
+/* sorra kattintás: a jeladó lesz a kijelölt pont, az útvonala látszik a térképen */
+static void pick_beacon(App *a, int band)
+{
+    const Beacon *bc = &NCDXF[ncdxf_on_air(time(NULL), band)];
+    double lat, lon;
+    if (locator_to_latlon(bc->grid, &lat, &lon) != 0) return;
+    set_custom_target(a, lat, lon);
+    snprintf(a->tg[a->sel].name, sizeof a->tg[a->sel].name, "%s", bc->call);
+    predict_path(&a->model, &a->data, a->qlat, a->qlon, &a->tg[a->sel], &a->res[a->sel]);
+    set_sel(a, a->sel);
+    a->show_beacons = 0;
+}
+
+static void tune_beacon(App *a, int band)
+{
+    char err[128];
+    if (!a->rig) {
+        snprintf(a->status, sizeof a->status, "%s", TR("Nincs rádió beállítva (X billentyű, vagy a fejlécben a „Rádió” felirat)",
+                                                    "No radio set up (X key, or click \"Radio\" in the header)"));
+    } else if (rig_tune_freq(a->rig, NCDXF_KHZ[band] * 1000L, MODE_CW, err, sizeof err) == 0) {
+        snprintf(a->rig_msg, sizeof a->rig_msg, "%.3f MHz CW", NCDXF_KHZ[band] / 1000.0);
+        a->rig_err = 0;
+    } else {
+        snprintf(a->rig_msg, sizeof a->rig_msg, "%s", err);
+        a->rig_err = 1;
+    }
+}
+
 static void render(App *a)
 {
     Canvas *c = &a->cv;
@@ -1430,6 +1536,7 @@ static void render(App *a)
     draw_side(a);
     draw_help(a);
     draw_outlook(a);
+    draw_beacons(a);
     if (a->editing) draw_edit(a);
 }
 
@@ -1476,7 +1583,7 @@ static int on_key(App *a, int k)
     case K_F11: plat_set_fullscreen(!plat_fullscreen()); return 1;
     case K_ESC:
         /* előbb a nyitott magyarázat / összefoglaló zárul be */
-        if (a->show_help || a->show_outlook) { a->show_help = a->show_outlook = 0; return 1; }
+        if (a->show_help || a->show_outlook || a->show_beacons) { a->show_help = a->show_outlook = a->show_beacons = 0; return 1; }
         /* teljes képernyőn az Esc csak kilép belőle, nem zárja be a programot */
         if (plat_fullscreen()) { plat_set_fullscreen(0); return 1; }
         return -1;
@@ -1494,8 +1601,9 @@ static int on_key(App *a, int k)
     case 'O': step_ant(a, -1); return 1;
     case 'a': case 'A': set_alerts(a, !a->alerts_on); return 1;
     case 'n': case 'N': set_lang(a, g_lang == LANG_HU ? LANG_EN : LANG_HU); return 1;
-    case '?': a->show_help = !a->show_help; a->show_outlook = 0; return 1;
-    case 'e': case 'E': a->show_outlook = !a->show_outlook; a->show_help = 0; return 1;
+    case '?': a->show_help = !a->show_help; a->show_outlook = a->show_beacons = 0; return 1;
+    case 'e': case 'E': a->show_outlook = !a->show_outlook; a->show_help = a->show_beacons = 0; return 1;
+    case 'b': case 'B': a->show_beacons = !a->show_beacons; a->show_help = a->show_outlook = 0; return 1;
     case 'k': case 'K':
         units_set(!g_units_mi);
         snprintf(a->status, sizeof a->status, "%s", g_units_mi ? TR("Távolság mérföldben", "Distances in miles")
@@ -1533,6 +1641,16 @@ static int on_key(App *a, int k)
 static int on_click(App *a, int x, int y, int button)
 {
     /* görgő: a térkép fölött nagyít a mutató helyére, máshol az időt lépteti */
+    if (a->show_beacons) {          /* a jeladó-ablak elnyeli a kattintást */
+        for (int k = 0; k < NCDXF_BANDS; k++)
+            if (a->r_bcn[k].w && in_rect(&a->r_bcn[k], x, y)) {
+                if (button == 1) pick_beacon(a, k);
+                else if (button == 3) tune_beacon(a, k);
+                return 1;
+            }
+        if (button == 1) { a->show_beacons = 0; return 1; }
+        return 0;
+    }
     if ((button == 4 || button == 5) && !a->show_help && !a->show_outlook &&
         x >= a->map.x && y >= a->map.y && x < a->map.x + a->map.w && y < a->map.y + a->map.h) {
         map_zoom_at(&a->map, x, y, button == 4 ? 1.25 : 1 / 1.25);
@@ -1560,6 +1678,7 @@ static int on_click(App *a, int x, int y, int button)
     if (a->show_help) { a->show_help = 0; return 1; }       /* bármilyen kattintás bezárja */
     if (a->show_outlook) { a->show_outlook = 0; return 1; }
     if (a->r_outlook.w && in_rect(&a->r_outlook, x, y)) { a->show_outlook = 1; return 1; }
+    if (a->r_beacons.w && in_rect(&a->r_beacons, x, y)) { a->show_beacons = 1; return 1; }
     if (in_rect(&a->r_help, x, y)) { a->show_help = 1; return 1; }
     if (in_rect(&a->r_alerts, x, y)) { set_alerts(a, !a->alerts_on); return 1; }
     if (in_rect(&a->r_qth, x, y)) { start_edit(a); return 1; }
@@ -1855,6 +1974,7 @@ int main(int argc, char **argv)
         }
         last_min = min;
         if (a->editing) need_render = 1;            /* villogó kurzor */
+        if (a->show_beacons && now != a->bcn_drawn) need_render = 1;   /* visszaszámlálás */
 
         /* körbejáró térkép; kézi használat után egy percig nem vált */
         if (cycle_sec > 0 && !a->editing && a->toff == 0 &&
@@ -1878,7 +1998,7 @@ int main(int argc, char **argv)
             plat_present(a->cv.px, a->cv.w, a->cv.h);
             need_blit = 0;
         }
-        plat_wait(a->editing ? 500 : 1000);
+        plat_wait(a->editing ? 500 : a->show_beacons ? 200 : 1000);
     }
 
     pskr_stop(a->psk);

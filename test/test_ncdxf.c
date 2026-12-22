@@ -7,6 +7,7 @@
 
 #include "../src/geo.h"
 #include "../src/ncdxf.h"
+#include "../src/rig.h"
 
 static int fails = 0;
 #define CHECK(cond) do { if (!(cond)) { printf("HIBA %s:%d: %s\n", __FILE__, __LINE__, #cond); fails++; } } while (0)
@@ -79,11 +80,19 @@ static void test_eval(void)
     CHECK(row[0].grade >= 0 && row[0].grade <= 3);
 }
 
+static void test_rig(void)
+{
+    char err[128] = "";
+    CHECK(rig_tune_freq(NULL, 14100000L, MODE_CW, err, sizeof err) == -1);
+    CHECK(err[0] != '\0');
+}
+
 int main(void)
 {
     test_schedule();
     test_status();
     test_eval();
+    test_rig();
     if (fails) { printf("%d hiba.\n", fails); return 1; }
     printf("NCDXF: minden teszt rendben.\n");
     return 0;

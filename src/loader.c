@@ -8,6 +8,7 @@
 #include "loader.h"
 #include "fetch.h"
 #include "parse.h"
+#include "ncdxf.h"
 
 typedef int (*parse_fn)(const char *json, void *ctx);
 
@@ -42,6 +43,11 @@ static int wrap_xray(const char *j, void *c) { return parse_swpc_xray(j, (SolarD
 static int wrap_kpf(const char *j, void *c)  { return parse_swpc_kp_forecast(j, (SolarData *)c); }
 static int wrap_outlook(const char *t, void *c) { return parse_swpc_outlook(t, (SolarData *)c); }
 
+static int wrap_ncdxf(const char *t, void *c)
+{
+    return ncdxf_parse_status(t, (signed char *)c) > 0 ? 0 : -1;
+}
+
 int load_all(PropData *d, double qlat, double qlon, int force)
 {
     g_qlat = qlat;
@@ -64,6 +70,9 @@ int load_all(PropData *d, double qlat, double qlon, int force)
                                CACHE_KPF_SEC, force, wrap_kpf, &d->solar) == 0;
     d->have_outlook = load_source("3 napos előrejelzés", URL_SWPC_OUTLOOK, "swpc_outlook.txt",
                                   CACHE_OUTLOOK_SEC, force, wrap_outlook, &d->solar) == 0;
+    /* kézi frissítéskor sem töltjük újra (force = 0) */
+    load_source("Jeladók állapota", URL_NCDXF_STATUS, "ncdxf_status.csv",
+                CACHE_NCDXF_SEC, 0, wrap_ncdxf, d->beacon_st);
     fetch_cleanup();
 
     return d->have_stations + d->have_sfi + d->have_kp + d->have_xray;

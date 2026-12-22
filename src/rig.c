@@ -202,17 +202,16 @@ void rig_close(Rig *r)
 
 #endif
 
-int rig_tune_band(Rig *r, int band, int mode, long *hz, char *err, size_t errlen)
+int rig_tune_freq(Rig *r, long f, int mode, char *err, size_t errlen)
 {
     if (!r) { snprintf(err, errlen, "%s", TR("Nincs rádió beállítva.", "No radio set up.")); return -1; }
-    long f = rig_band_freq(band, mode);
-    if (f <= 0) { snprintf(err, errlen, "%s", TR("Ismeretlen sáv.", "Unknown band.")); return -1; }
 
     /* Yaesu MD0x: 1 = LSB, 2 = USB, 3 = CW-U, C = DATA-USB (FT8) */
     char md;
+    int b30 = f >= 10100000L && f <= 10150000L, b60 = f >= 5250000L && f <= 5450000L;
     if (mode == MODE_FT8) md = 'C';
-    else if (mode == MODE_CW || band == B30) md = '3';
-    else md = (f < 10000000L && band != B60) ? '1' : '2';   /* 60 m-en USB */
+    else if (mode == MODE_CW || b30) md = '3';
+    else md = (f < 10000000L && !b60) ? '1' : '2';      /* 60 m-en USB */
 
     char cmd[64];
     /* előbb a frekvencia, aztán az üzemmód (sávváltáskor a rádió a sáv
@@ -222,6 +221,15 @@ int rig_tune_band(Rig *r, int band, int mode, long *hz, char *err, size_t errlen
         snprintf(err, errlen, "%s", TR("Írási hiba a soros porton.", "Write error on the serial port."));
         return -1;
     }
+    return 0;
+}
+
+int rig_tune_band(Rig *r, int band, int mode, long *hz, char *err, size_t errlen)
+{
+    if (!r) { snprintf(err, errlen, "%s", TR("Nincs rádió beállítva.", "No radio set up.")); return -1; }
+    long f = rig_band_freq(band, mode);
+    if (f <= 0) { snprintf(err, errlen, "%s", TR("Ismeretlen sáv.", "Unknown band.")); return -1; }
+    if (rig_tune_freq(r, f, mode, err, errlen) != 0) return -1;
     if (hz) *hz = f;
     return 0;
 }

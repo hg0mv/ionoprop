@@ -20,6 +20,10 @@
 #define URL_SWPC_OUTLOOK  "https://services.swpc.noaa.gov/text/3-day-solar-geomag-predictions.txt"
 #define CACHE_OUTLOOK_SEC (3 * 60 * 60)
 
+/* NCDXF jeladók állapota; a kérésük: naponta legfeljebb egyszer */
+#define URL_NCDXF_STATUS  "https://www.ncdxf.org/beacon/IBPStatus.csv"
+#define CACHE_NCDXF_SEC   (24 * 60 * 60)
+
 /* Globális inicializálás / lezárás (egyszer a program elején/végén) */
 int  fetch_init(void);
 void fetch_cleanup(void);

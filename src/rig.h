@@ -25,6 +25,9 @@ void rig_close(Rig *r);
  * frekvencia beállítása. Visszatérés: 0 = rendben; hz-be a beállított frekvencia */
 int  rig_tune_band(Rig *r, int band, int mode, long *hz, char *err, size_t errlen);
 
+/* Megadott frekvencia (Hz) és üzemmód beállítása. 0 = rendben */
+int  rig_tune_freq(Rig *r, long hz, int mode, char *err, size_t errlen);
+
 /* A sáv szokásos frekvenciája (Hz) az üzemmódhoz */
 long rig_band_freq(int band, int mode);
 
