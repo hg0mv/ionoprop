@@ -6,6 +6,7 @@ test/test_parse
 test/test_predict
 test/test_validate
 test/test_es
+test/test_ncdxf
 win/*.exe
 win/*.o
 win/IonoProp/

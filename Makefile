@@ -35,7 +35,7 @@ endif
 
 # közös számító rész
 CORE = src/loader.o src/fetch.o src/parse.o src/geo.o src/solar.o src/model.o \
-       src/predict.o src/config.o src/pskr.o src/validate.o src/cache.o src/compat.o src/targets.o src/i18n.o src/meteor.o src/outlook.o \
+       src/predict.o src/config.o src/pskr.o src/validate.o src/cache.o src/compat.o src/targets.o src/i18n.o src/meteor.o src/outlook.o src/ncdxf.o \
        third_party/cJSON.o
 
 CLI_OBJ = src/main.o $(CORE)
@@ -75,11 +75,16 @@ ESTEST = $(VALID) src/alerts.c src/spots.c src/targets.c src/canvas.c src/mapvie
 test/test_es: test/test_es.c $(ESTEST) src/*.h
 	$(CC) $(CFLAGS) -DIONOPROP_NO_PSK -DIONOPROP_NO_FONT -o $@ test/test_es.c $(ESTEST) -lm
 
-test: test/test_parse test/test_predict test/test_validate test/test_es
+NCDXF_T = src/geo.c src/ncdxf.c
+test/test_ncdxf: test/test_ncdxf.c $(NCDXF_T) src/*.h
+	$(CC) $(CFLAGS) -o $@ test/test_ncdxf.c $(NCDXF_T) -lm
+
+test: test/test_parse test/test_predict test/test_validate test/test_es test/test_ncdxf
 	./test/test_parse test/data
 	./test/test_predict
 	./test/test_validate
 	./test/test_es
+	./test/test_ncdxf
 
 # ---- Windows: keresztfordítás Linuxon, MinGW-w64-gyel ----
 # Eredmény: win/IonoProp.exe (grafikus) és win/ionoprop-cli.exe (parancssori).
@@ -90,7 +95,7 @@ WIN_RC     = $(WIN_PREFIX)windres
 WIN_CFLAGS = -O2 -Wall -Wextra -std=gnu11 -D_WIN32_WINNT=0x0601 -D__USE_MINGW_ANSI_STDIO=1 -DIONOPROP_MINI_MQTT
 WIN_LIBS   = -static -lwinhttp -lws2_32 -lgdi32 -luser32 -lpthread -lm
 WIN_CORE   = src/loader.c src/fetch.c src/parse.c src/geo.c src/solar.c src/model.c \
-             src/predict.c src/config.c src/pskr.c src/validate.c src/cache.c src/compat.c src/targets.c src/i18n.c src/meteor.c src/outlook.c
+             src/predict.c src/config.c src/pskr.c src/validate.c src/cache.c src/compat.c src/targets.c src/i18n.c src/meteor.c src/outlook.c src/ncdxf.c
 WIN_GUI    = src/gui.c src/platform_win32.c src/canvas.c src/mapview.c src/map_data.c src/spots.c src/rig.c src/alerts.c
 VERSION    = 1.0.1
 
@@ -142,7 +147,7 @@ uninstall: no-autostart
 	rm -f $(BIN_DIR)/ionoprop $(BIN_DIR)/ionoprop-gui $(APP_DIR)/ionoprop.desktop $(ICON_DIR)/ionoprop.png
 
 clean:
-	rm -f ionoprop ionoprop-gui src/*.o third_party/*.o test/test_parse test/test_predict test/test_validate test/test_es
+	rm -f ionoprop ionoprop-gui src/*.o third_party/*.o test/test_parse test/test_predict test/test_validate test/test_es test/test_ncdxf
 	rm -rf win/*.o win/*.exe win/IonoProp win/*.zip
 
 .PHONY: all test install autostart no-autostart uninstall clean windows win-zip

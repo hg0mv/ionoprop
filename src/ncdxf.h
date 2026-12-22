@@ -1,0 +1,33 @@
+/*
+ * ncdxf.h - NCDXF/IARU nemzetközi jeladók: menetrend és állapotlista
+ *
+ * 18 jeladó öt sávon, 10 másodperces időrésekben, 3 perces ciklusban (UTC).
+ * Egy adó 10 másodpercenként lép a következő, magasabb sávra.
+ * https://www.ncdxf.org/beacon/
+ */
+#ifndef IONOPROP_NCDXF_H
+#define IONOPROP_NCDXF_H
+
+#include <time.h>
+#include "predict.h"
+
+#define NCDXF_BEACONS 18
+#define NCDXF_BANDS   5
+
+typedef struct { const char *call, *place_hu, *place_en, *grid; } Beacon;
+
+extern const Beacon NCDXF[NCDXF_BEACONS];
+extern const int NCDXF_KHZ[NCDXF_BANDS];
+extern const int NCDXF_BAND[NCDXF_BANDS];          /* sorszám a BANDS[] tömbben */
+
+enum { BCN_OFF = -1, BCN_UNKNOWN = 0, BCN_ON = 1 };
+
+/* A t időpontban a band. sávon adó jeladó indexe (0..17) */
+int ncdxf_on_air(time_t t, int band);
+/* Hány másodperc van hátra a mostani időrésből (1..10) */
+int ncdxf_seconds_left(time_t t);
+/* IBPStatus.csv ("HÍVÓJEL,OK|OFF,megjegyzés") feldolgozása.
+ * Visszatérés: felismert jeladók száma, 0 = semmi. */
+int ncdxf_parse_status(const char *csv, signed char st[NCDXF_BEACONS]);
+
+#endif
