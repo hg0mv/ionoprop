@@ -46,6 +46,14 @@ char *ac_beacons_json(AppCore *a, time_t now);
  * Utána ac_recompute kell. */
 int  ac_select_beacon(AppCore *a, int beacon);
 
+/* „Ki hall engem?” (Reverse Beacon Network, rbn.h). Eltérő hívójel beállítása
+ * törli a gyűjtött vételeket. ac_rbn_line: 1 = saját vétel, felvéve. */
+void  ac_rbn_set_call(AppCore *a, const char *call);
+int   ac_rbn_line(AppCore *a, const char *line, time_t now);
+int   ac_rbn_load_nodes(AppCore *a, const char *json);
+char *ac_rbn_json(AppCore *a, time_t now);      /* free() */
+void  ac_rbn_show(AppCore *a, int on);          /* vonalak a térképen */
+
 /* Időeltolás órában (0..23) és a kijelölt cél */
 void ac_set_time_offset(AppCore *a, int hours);
 void ac_select_target(AppCore *a, int idx);

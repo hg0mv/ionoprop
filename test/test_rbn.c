@@ -6,6 +6,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "../src/appcore.h"
 #include "../src/predict.h"
 #include "../src/rbn.h"
 
@@ -62,11 +63,60 @@ static void test_store(void)
     CHECK(st.n == RBN_MAX && !strcmp(st.s[0].spotter, "N512"));
 }
 
+static void test_appcore(void)
+{
+    char tmpl[] = "/tmp/ionoprop_rbn_XXXXXX";
+    char *dir = mkdtemp(tmpl);
+    CHECK(dir != NULL);
+    AppCore *a = ac_new(dir, dir);
+    CHECK(a != NULL);
+    ac_set_locator(a, "KN07");
+    time_t now = time(NULL);
+    const char *L = "DX de DK9IP-#:  14025.5  HA5XX  CW  18 dB  25 WPM  CQ  1432Z";
+
+    CHECK(ac_rbn_line(a, L, now) == 0);                 /* nincs hívójel */
+    ac_rbn_set_call(a, "HA5XX");
+    CHECK(ac_rbn_line(a, "DX de DK9IP-#:  14025.5  OE1ABC  CW  18 dB  25 WPM  CQ  1432Z", now) == 0);
+    CHECK(ac_rbn_line(a, L, now) == 1);
+    char *j = ac_rbn_json(a, now + 180);
+    CHECK(strstr(j, "\"spotter\":\"DK9IP\"") && strstr(j, "\"age\":3") && !strstr(j, "bearing"));
+    free(j);
+
+    enum { W = 400, HH = 200 };
+    static uint32_t plain[W * HH], lines[W * HH];
+    ac_recompute(a);
+    CHECK(ac_load_json(a, NULL, NULL, NULL, NULL) == 0);
+    CHECK(ac_rbn_load_nodes(a, "[{\"call\":\"DK9IP\",\"grid\":\"JN48EE\"}]") == 1);
+    ac_rbn_show(a, 0);
+    CHECK(ac_render_map(a, plain, W, HH, W, -2, 0, 1) == 0);
+    ac_rbn_show(a, 1);
+    CHECK(ac_render_map(a, lines, W, HH, W, -2, 0, 1) == 0);
+    CHECK(memcmp(plain, lines, sizeof plain) != 0);
+    CHECK(ac_render_map(a, lines, W, HH, W, B40, 0, 1) == 0);   /* más sáv: nincs vonal */
+    ac_rbn_show(a, 0);
+    CHECK(ac_render_map(a, plain, W, HH, W, B40, 0, 1) == 0);
+    CHECK(memcmp(plain, lines, sizeof plain) == 0);
+
+    j = ac_rbn_json(a, now);
+    CHECK(strstr(j, "\"bearing\":") && strstr(j, "\"chance\":"));
+    free(j);
+    ac_rbn_set_call(a, "HA5XX");                        /* ugyanaz: megmarad */
+    j = ac_rbn_json(a, now);
+    CHECK(strstr(j, "DK9IP"));
+    free(j);
+    ac_rbn_set_call(a, "OE1ABC");
+    j = ac_rbn_json(a, now);
+    CHECK(strstr(j, "\"rows\":[]"));
+    free(j);
+    ac_free(a);
+}
+
 int main(void)
 {
     test_parse();
     test_match();
     test_store();
+    test_appcore();
     if (fails) { printf("test_rbn: %d hiba\n", fails); return 1; }
     printf("test_rbn: minden rendben\n");
     return 0;

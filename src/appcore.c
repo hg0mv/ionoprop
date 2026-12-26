@@ -27,6 +27,7 @@
 #include "meteor.h"
 #include "outlook.h"
 #include "ncdxf.h"
+#include "rbn.h"
 
 #define AC_VERSION     "1.1"
 #define DEFAULT_LOC    "JN97mm"
@@ -61,6 +62,9 @@ struct AppCore {
     char       psk_host[128];
     int        psk_port;
     SpotStore  spots;
+    RbnStore   rbn;
+    char       rbn_call[16];
+    int        rbn_show;
     PskSpot    pbuf[1024];
     SpotEval   ebuf[1024];
 };
@@ -735,6 +739,116 @@ char *ac_check_alerts(AppCore *a)
     return out;
 }
 
+/* ---------- „Ki hall engem?” (RBN) ---------- */
+
+void ac_rbn_set_call(AppCore *a, const char *call)
+{
+    if (!call) call = "";
+    if (strncmp(a->rbn_call, call, sizeof a->rbn_call - 1) != 0) a->rbn.n = 0;
+    snprintf(a->rbn_call, sizeof a->rbn_call, "%.15s", call);
+}
+
+int ac_rbn_line(AppCore *a, const char *line, time_t now)
+{
+    RbnSpot s;
+    if (rbn_parse(line, now, &s) != 0 || !rbn_call_match(s.dx, a->rbn_call)) return 0;
+    rbn_expire(&a->rbn, now);
+    rbn_add(&a->rbn, &s);
+    return 1;
+}
+
+int ac_rbn_load_nodes(AppCore *a, const char *json) { return rbn_load_nodes(&a->rbn, json); }
+
+void ac_rbn_show(AppCore *a, int on) { a->rbn_show = on; }
+
+static int cmp_rbn(const void *x, const void *y)
+{
+    const RbnSpot *a = x, *b = y;
+    return a->band != b->band ? a->band - b->band : b->snr - a->snr;
+}
+
+/* mit jósolt a modell a vétel idejére, erre az útra, a saját állomással */
+static int rbn_grade(AppCore *a, const RbnSpot *s, const RbnNode *nd)
+{
+    Target t;
+    memset(&t, 0, sizeof t);
+    t.lat = nd->lat;
+    t.lon = nd->lon;
+    t.nvis = distance_km(a->qlat, a->qlon, t.lat, t.lon) < 300.0;
+
+    time_t keep = a->model.t;
+    model_set_time(&a->model, s->t);
+    PathResult r;
+    predict_path(&a->model, &a->data, a->qlat, a->qlon, &t, &r);
+    double f = s->khz / 1000.0, ratio, absorb;
+    predict_at_freq(&r, f, &ratio, &absorb);
+    int flare = r.haf_eff > 0 && f < r.haf_eff;
+    model_set_time(&a->model, keep);
+    return predict_grade_st(ratio, absorb, r.polar_pen, flare, MODE_CW, station_db());
+}
+
+char *ac_rbn_json(AppCore *a, time_t now)
+{
+    if (!a->model.now) model_init(&a->model, &a->data, now, MAX_AGE_S, MIN_CS);
+    rbn_expire(&a->rbn, now);
+    qsort(a->rbn.s, (size_t)a->rbn.n, sizeof a->rbn.s[0], cmp_rbn);
+
+    cJSON *r = cJSON_CreateObject();
+    cJSON *rows = cJSON_AddArrayToObject(r, "rows");
+    for (int i = 0; i < a->rbn.n; i++) {
+        const RbnSpot *s = &a->rbn.s[i];
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "band", BANDS[s->band].name);
+        cJSON_AddStringToObject(o, "spotter", s->spotter);
+        cJSON_AddNumberToObject(o, "khz", s->khz);
+        cJSON_AddNumberToObject(o, "snr", s->snr);
+        cJSON_AddNumberToObject(o, "age", now > s->t ? (double)((now - s->t) / 60) : 0);
+        const RbnNode *nd = rbn_node(&a->rbn, s->spotter);
+        if (nd) {
+            double km = distance_km(a->qlat, a->qlon, nd->lat, nd->lon);
+            int grade = rbn_grade(a, s, nd);
+            cJSON_AddNumberToObject(o, "bearing", floor(bearing_deg(a->qlat, a->qlon, nd->lat, nd->lon) + 0.5));
+            cJSON_AddNumberToObject(o, "dist", floor(dist_out(km) + 0.5));
+            cJSON_AddStringToObject(o, "unit", dist_unit());
+            cJSON_AddNumberToObject(o, "grade", grade);
+            cJSON_AddStringToObject(o, "chance", ncdxf_chance(BCN_ON, grade));
+        }
+        cJSON_AddItemToArray(rows, o);
+    }
+    char *out = cJSON_PrintUnformatted(r);
+    cJSON_Delete(r);
+    return out;
+}
+
+/* nagykör menti vonalak a QTH-tól a vevőkig */
+static void draw_rbn(AppCore *a)
+{
+    enum { STEPS = 64 };
+    time_t now = time(NULL);
+    double width = a->map.w / 600.0 + 0.6;
+    cv_clip(&a->cv, a->map.x, a->map.y, a->map.w, a->map.h);
+    for (int i = 0; i < a->rbn.n; i++) {
+        const RbnSpot *s = &a->rbn.s[i];
+        if (now - s->t > RBN_KEEP || (a->map.mode >= 0 && s->band != a->map.mode)) continue;
+        const RbnNode *nd = rbn_node(&a->rbn, s->spotter);
+        if (!nd) continue;
+        Color col = s->snr >= 20 ? 0x3ddc84 : s->snr >= 10 ? 0xffc83d : 0xb0b0b0;
+        double x0, y0, x1, y1, lat, lon;
+        map_to_screen(&a->map, a->qlat, a->qlon, &x0, &y0);
+        for (int k = 1; k <= STEPS; k++) {
+            gc_point(a->qlat, a->qlon, nd->lat, nd->lon, (double)k / STEPS, &lat, &lon);
+            map_to_screen(&a->map, lat, lon, &x1, &y1);
+            /* a térkép szélén átfordulva nem húzunk vonalat keresztbe */
+            if (fabs(x1 - x0) < a->map.w / 2.0)
+                cv_line_thick(&a->cv, x0, y0, x1, y1, width, col, 220);
+            x0 = x1;
+            y0 = y1;
+        }
+        cv_circle(&a->cv, x0, y0, width * 1.6, col, 255);
+    }
+    cv_noclip(&a->cv);
+}
+
 /* ---------- térkép ---------- */
 
 static void draw_spots(AppCore *a)
@@ -765,6 +879,7 @@ int ac_render_map(AppCore *a, uint32_t *out, int w, int h, int stride, int mode,
 
     map_draw(&a->cv, &a->map, &a->data, &a->model, a->qlat, a->qlon, &a->tg[a->sel]);
     if (show_spots && a->toff == 0 && a->psk) draw_spots(a);
+    if (a->rbn_show && a->toff == 0) draw_rbn(a);
 
     for (int y = 0; y < h; y++) {
         const uint32_t *src = &a->cv.px[(size_t)y * w];

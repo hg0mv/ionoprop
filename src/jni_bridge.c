@@ -305,3 +305,46 @@ JNIEXPORT jbyteArray JNICALL FN(nSchedule)(JNIEnv *env, jclass cls)
     free(s);
     return r;
 }
+
+/* ---------- „Ki hall engem?” (RBN) ---------- */
+
+JNIEXPORT void JNICALL FN(nRbnSetCall)(JNIEnv *env, jclass cls, jlong h, jbyteArray call)
+{
+    (void)cls;
+    char *s = bytes_to_cstr(env, call);
+    ac_rbn_set_call(H(h), s);
+    free(s);
+}
+
+JNIEXPORT jint JNICALL FN(nRbnLine)(JNIEnv *env, jclass cls, jlong h, jbyteArray line, jlong t)
+{
+    (void)cls;
+    char *s = bytes_to_cstr(env, line);
+    int r = s ? ac_rbn_line(H(h), s, (time_t)t) : 0;
+    free(s);
+    return r;
+}
+
+JNIEXPORT jint JNICALL FN(nRbnLoadNodes)(JNIEnv *env, jclass cls, jlong h, jbyteArray json)
+{
+    (void)cls;
+    char *s = bytes_to_cstr(env, json);
+    int r = ac_rbn_load_nodes(H(h), s);
+    free(s);
+    return r;
+}
+
+JNIEXPORT jbyteArray JNICALL FN(nRbnJson)(JNIEnv *env, jclass cls, jlong h)
+{
+    (void)cls;
+    char *s = ac_rbn_json(H(h), time(NULL));
+    jbyteArray r = cstr_to_bytes(env, s ? s : "");
+    free(s);
+    return r;
+}
+
+JNIEXPORT void JNICALL FN(nRbnShow)(JNIEnv *env, jclass cls, jlong h, jboolean on)
+{
+    (void)env; (void)cls;
+    ac_rbn_show(H(h), on ? 1 : 0);
+}
