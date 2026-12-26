@@ -101,6 +101,12 @@ Az `android/` mappában van, ugyanazzal a C-maggal. Fordítás és telepítés
 lépésenként: [android/README-android.md](android/README-android.md).
 Google Play-re feltöltés: [android/play/README-play.md](android/play/README-play.md).
 
+### Ki hall engem? (Reverse Beacon Network)
+
+A „Ki hall engem? (RBN) »” gombbal, a hívójeled megadása után. Előbb nyisd meg az
+ablakot, utána adj CQ-t CW-ben: az RBN nem küld visszamenőleg vételeket. A teljes
+RBN-folyam jön le, ez néhány MB óránként, versenyen több.
+
 ## Grafikus felület: `ionoprop-gui`
 
 ```
@@ -394,6 +400,9 @@ Natural Earth térképadatok (közkincs).
 
 ## Változások
 
+- **1.2 (Android):** „Ki hall engem?”: CW-ben CQ-zva látod, mely Reverse Beacon
+  Network vevők hallanak, milyen erősen, és mit jósolt arra az útra a program;
+  vonalak a térképen.
 - **1.1:** NCDXF jeladók: melyik szól most az öt sávon, mekkora eséllyel
   hallható, az útvonal a térképen (asztali és Android); rádióhangolás az
   asztali programban

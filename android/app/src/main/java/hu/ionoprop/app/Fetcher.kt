@@ -75,7 +75,7 @@ class Fetcher(private val dir: File) {
     }
 
     companion object {
-        const val USER_AGENT = "IonoProp-Android/1.1 (amateur radio propagation tool)"
+        const val USER_AGENT = "IonoProp-Android/1.2 (amateur radio propagation tool)"
         const val FORCE_MIN_AGE = 5 * 60L
         const val BACKOFF_MAX_MS = 15 * 60_000L
         /** fájlnév -> (sikertelen próbák száma, következő próba ideje); közös az app és a háttér között */
@@ -91,6 +91,9 @@ class Fetcher(private val dir: File) {
         /** NCDXF jeladók állapota; a kérésük: naponta legfeljebb egyszer */
         const val URL_BEACONS = "https://www.ncdxf.org/beacon/IBPStatus.csv"
         const val CACHE_BEACONS = 86400L
+        /** RBN vevők (hívójel, lokátor) */
+        const val URL_RBN_NODES = "https://www.reversebeacon.net/nodes/detail_json.php"
+        const val CACHE_RBN_NODES = 86400L
         const val URL_OUTLOOK = "https://services.swpc.noaa.gov/text/3-day-solar-geomag-predictions.txt"
         const val CACHE_OUTLOOK = 3 * 60 * 60L
     }

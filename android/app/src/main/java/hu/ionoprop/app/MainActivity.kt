@@ -113,6 +113,54 @@ class MainActivity : Activity() {
 
     private val beaconDialog by lazy { BeaconDialog(this, engine) { update(full = true, mapAlso = true) } }
 
+    private val rbnDialog by lazy {
+        RbnDialog(this, engine, { showCallDialog() }) { update(full = false, mapAlso = true) }
+    }
+
+    private fun openRbn() {
+        val call = prefs.getString("call", "") ?: ""
+        if (call.isEmpty()) showCallDialog() else rbnDialog.open(call)
+    }
+
+    /** a saját hívójel bekérése; mentés után nyílik a „Ki hall engem?” ablak */
+    private fun showCallDialog(error: Boolean = false) {
+        val edit = EditText(this).apply {
+            setText(prefs.getString("call", ""))
+            setSelection(text.length)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            filters = arrayOf(InputFilter.LengthFilter(15))
+            setSingleLine()
+            textSize = 22f
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = dpi(20f)
+            setPadding(p, dpi(8f), p, 0)
+            addView(TextView(context).apply {
+                text = L.t("A hívójeled a Reverse Beacon Networknek elküldésre kerül.",
+                           "Your callsign is sent to the Reverse Beacon Network.")
+            })
+            addView(edit)
+            if (error) addView(TextView(context).apply {
+                text = L.t("Ez nem hívójel (pl. HA5XX).", "This is not a callsign (e.g. HA5XX).")
+                setTextColor(Colors.BAD)
+            })
+        }
+        AlertDialog.Builder(this)
+            .setTitle(L.t("Saját hívójel", "My callsign"))
+            .setView(box)
+            .setPositiveButton(L.t("Mentés", "Save")) { _, _ ->
+                val call = edit.text.toString().trim().uppercase(Locale.ROOT)
+                if (call.matches(Regex("[A-Z0-9/]{3,15}")) && call.any { it.isDigit() } && call.any { it.isLetter() }) {
+                    prefs.edit().putString("call", call).apply()
+                    rbnDialog.disconnect()
+                    rbnDialog.open(call)
+                } else showCallDialog(true)
+            }
+            .setNegativeButton(L.t("Mégse", "Cancel"), null)
+            .show()
+    }
+
     override fun onResume() {
         super.onResume()
         resumed = true
@@ -125,6 +173,8 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         beaconDialog.close()
+        rbnDialog.close()
+        rbnDialog.disconnect()
         resumed = false
         ui.removeCallbacks(tick)
         // háttérben nem gyűjtünk (akkumulátor)
@@ -769,6 +819,8 @@ class MainActivity : Activity() {
         solarView.setOnClickListener { showOutlook() }
         content.addView(solarView, lp(top = 8f))
         content.addView(smallButton(L.t("Jeladók (NCDXF) »", "Beacons (NCDXF) »")) { beaconDialog.open() },
+            lp(w = ViewGroup.LayoutParams.WRAP_CONTENT, top = 4f))
+        content.addView(smallButton(L.t("Ki hall engem? (RBN) »", "Who hears me? (RBN) »")) { openRbn() },
             lp(w = ViewGroup.LayoutParams.WRAP_CONTENT, top = 4f))
         layersView = panelText()
         content.addView(layersView, lp(top = 6f))

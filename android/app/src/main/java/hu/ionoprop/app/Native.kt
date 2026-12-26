@@ -40,6 +40,12 @@ object Native {
     @JvmStatic external fun nRecompute(h: Long)
     @JvmStatic external fun nState(h: Long): ByteArray?
     @JvmStatic external fun nRenderMap(h: Long, out: IntArray, w: Int, hh: Int, mode: Int, spots: Boolean): Int
+    @JvmStatic external fun nRbnSetCall(h: Long, call: ByteArray)
+    /** t: a sor megérkezése (Unix-idő, mp); 1 = saját vétel */
+    @JvmStatic external fun nRbnLine(h: Long, line: ByteArray, t: Long): Int
+    @JvmStatic external fun nRbnLoadNodes(h: Long, json: ByteArray): Int
+    @JvmStatic external fun nRbnJson(h: Long): ByteArray?
+    @JvmStatic external fun nRbnShow(h: Long, on: Boolean)
     @JvmStatic external fun nPskStart(h: Long, host: String, port: Int): Int
     @JvmStatic external fun nPskStop(h: Long)
     @JvmStatic external fun nPskPoll(h: Long): Int

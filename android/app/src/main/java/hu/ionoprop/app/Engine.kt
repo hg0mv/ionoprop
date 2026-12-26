@@ -124,6 +124,20 @@ class Engine(context: Context) {
     /** a jeladó legyen a kijelölt cél; visszatérés: sorszám vagy -1 */
     fun selectBeacon(beacon: Int): Int = Native.nSelectBeacon(h, beacon)
 
+    // „Ki hall engem?” (RBN); leállítás után még érkezhet sor, ezért a h vizsgálata
+    fun rbnSetCall(call: String) { if (h != 0L) Native.nRbnSetCall(h, call.toByteArray(Charsets.UTF_8)) }
+    fun rbnShow(on: Boolean) { if (h != 0L) Native.nRbnShow(h, on) }
+    fun rbnLine(line: String, t: Long): Int =
+        if (h != 0L) Native.nRbnLine(h, line.toByteArray(Charsets.UTF_8), t) else 0
+    fun rbnJson(): String = if (h == 0L) "" else Native.nRbnJson(h)?.let { String(it, Charsets.UTF_8) } ?: ""
+    fun rbnLoadNodes() {
+        if (h == 0L) return
+        val errBefore = fetcher.lastError
+        val nodes = fetcher.get(Fetcher.URL_RBN_NODES, "rbn_nodes.json", Fetcher.CACHE_RBN_NODES, false)
+        if (nodes != null) Native.nRbnLoadNodes(h, nodes)
+        fetcher.lastError = errBefore
+    }
+
     fun state(): AppState? {
         val b = Native.nState(h) ?: return null
         return AppState.parse(String(b, Charsets.UTF_8))

@@ -103,6 +103,12 @@ User guide for Windows: [win/README.txt](win/README.txt)
 It is in the `android/` folder and uses the same C core. Build and install
 steps (in Hungarian): [android/README-android.md](android/README-android.md).
 
+### Who hears me? (Reverse Beacon Network)
+
+Tap “Who hears me? (RBN) »” and enter your callsign. Open the window first, then
+call CQ on CW: the RBN does not send past spots. The whole RBN stream is
+downloaded, a few MB per hour, more during contests.
+
 ## Graphical program: `ionoprop-gui`
 
 ```
@@ -387,6 +393,9 @@ PSK Reporter check (see above).
 
 ## Changes
 
+- **1.2 (Android):** “Who hears me?”: call CQ on CW and see which Reverse Beacon
+  Network receivers hear you, how strongly, and what the model predicted for that
+  path; lines on the map.
 - **1.1:** NCDXF beacons: which one is on air now on five bands, with the
   chance of hearing it and the path on the map (desktop and Android); radio
   tuning on the desktop
