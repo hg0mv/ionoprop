@@ -222,6 +222,8 @@ class MainActivity : Activity() {
      * mapAlso: a térkép újrarajzolása.
      */
     private fun update(full: Boolean, mapAlso: Boolean = true) {
+        // az ablakok bezárás-értesítése az activity megszűnése után is megjöhet
+        if (isDestroyed) return
         if (busy) { pendingUpdate = true; return }
         busy = true
         map.busy = mapAlso

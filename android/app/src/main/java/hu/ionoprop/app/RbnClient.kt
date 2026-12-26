@@ -20,6 +20,10 @@ class RbnClient(
 ) {
     enum class State { CONNECTING, LIVE, ERROR }
 
+    /** a megnyitás óta kapott "DX de" sorok (bármely hívójelé): látszik, hogy jön-e adat */
+    @Volatile var received = 0
+        private set
+
     @Volatile private var stopped = false
     @Volatile private var socket: Socket? = null
     private val base = call.split('/').maxByOrNull { it.length } ?: call
@@ -75,20 +79,30 @@ class RbnClient(
                     if (c != '\r' && line.length < 256) line.append(c)
                     continue
                 }
-                if (loggedIn && line.contains(base, ignoreCase = true) && !stopped) onLine(line.toString())
+                if (!loggedIn && line.contains("call:", ignoreCase = true)) {
+                    login(s)
+                    loggedIn = true
+                } else if (loggedIn && line.startsWith("DX de ")) {
+                    received++
+                    if (line.contains(base, ignoreCase = true) && !stopped) onLine(line.toString())
+                }
                 line.setLength(0)
             }
             // a hívójelet kérő sor végén nincs soremelés
-            if (!loggedIn && line.contains("call:")) {
-                s.getOutputStream().apply {
-                    write("$call\r\n".toByteArray(Charsets.US_ASCII))
-                    flush()
-                }
+            if (!loggedIn && line.contains("call:", ignoreCase = true)) {
+                login(s)
                 line.setLength(0)
                 loggedIn = true
-                state(State.LIVE)
             }
         }
+    }
+
+    private fun login(s: Socket) {
+        s.getOutputStream().apply {
+            write("$call\r\n".toByteArray(Charsets.US_ASCII))
+            flush()
+        }
+        state(State.LIVE)
     }
 
     private fun state(s: State) {

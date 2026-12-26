@@ -207,7 +207,7 @@ Ez a legtrükkösebb kérdőív. Az őszinte válaszok:
 | Kérdés | Válasz |
 |---|---|
 | Gyűjt vagy oszt meg az app a kötelező adattípusokból? | **Igen** |
-| Titkosítva vannak az adatok átvitel közben? | **Nem** (a PSK Reporter MQTT-kapcsolata titkosítatlan) |
+| Titkosítva vannak az adatok átvitel közben? | **Nem** (a PSK Reporter MQTT- és az RBN telnet-kapcsolata titkosítatlan) |
 | Kérhetik a felhasználók az adatok törlését? | **Nem** (nincs mit törölni: semmit nem tárolsz) |
 
 Adattípus: **Hely → Hozzávetőleges hely** (Approximate location)
@@ -222,8 +222,19 @@ Adattípus: **Hely → Hozzávetőleges hely** (Approximate location)
 
 Miért? Bekapcsolt PSK Reporternél az app a QTH körüli 4 karakteres
 lokátornégyzetekre (kb. 100×200 km) kér vételeket a PSK Reporter
-szerverétől, így az megtudja, nagyjából melyik környékről jön a kérés. A
-hívójeledet, a pontos lokátort vagy bármi mást nem küld el. Minden más
-adatot a telefonon tart.
+szerverétől, így az megtudja, nagyjából melyik környékről jön a kérés. A PSK Reporternek a hívójeledet, a pontos lokátort vagy bármi mást nem küld el.
+
+Adattípus: **Személyes adatok → Felhasználói azonosítók** (User IDs): a
+rádióamatőr hívójel.
+
+| Kérdés | Válasz |
+|---|---|
+| Gyűjtött? | **Igen** |
+| Megosztott? | **Igen** (a Reverse Beacon Networkkel) |
+| Átmenetileg kezelt (ephemeral)? | **Nem** (az RBN kezelésére nincs rálátás) |
+| Kötelező vagy választható? | **Választható** (csak a „Ki hall engem?” megnyitásakor) |
+| Cél | **Az alkalmazás működése** |
+
+Minden más adatot a telefonon tart.
 
 Más adattípust ne jelölj be.

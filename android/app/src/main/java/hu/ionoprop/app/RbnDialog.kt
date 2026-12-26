@@ -32,6 +32,7 @@ class RbnDialog(
 
     private val tick = object : Runnable {
         override fun run() {
+            showState()
             engine.run({ engine.rbnJson() }) { show(it) }
             ui.postDelayed(this, 5_000)
         }
@@ -111,7 +112,9 @@ class RbnDialog(
     private fun showState() {
         status?.text = when (state) {
             RbnClient.State.CONNECTING -> L.t("RBN: kapcsolódás…", "RBN: connecting…")
-            RbnClient.State.LIVE -> L.t("RBN: kapcsolódva", "RBN: connected")
+            RbnClient.State.LIVE -> (client?.received ?: 0).let { n ->
+                L.t("RBN: kapcsolódva – $n vétel érkezett (mindenkié)", "RBN: connected – $n spots received (all calls)")
+            }
             RbnClient.State.ERROR -> L.t("RBN: nincs kapcsolat – 30 s múlva újra", "RBN: no connection – retrying in 30 s")
         }
     }
