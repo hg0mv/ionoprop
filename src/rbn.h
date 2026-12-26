@@ -23,4 +23,24 @@ int rbn_parse(const char *line, time_t now, RbnSpot *s);
 /* 1 = ugyanaz az állomás (a "/P", "HA/" és hasonló toldalékok nem számítanak) */
 int rbn_call_match(const char *dx, const char *mine);
 
+#define RBN_KEEP      (30 * 60)   /* eddig látszik egy vétel */
+#define RBN_MAX       512
+#define RBN_NODES_MAX 1024
+
+typedef struct { char call[16]; double lat, lon; } RbnNode;
+/* nullázva üres; vevőnként és sávonként a legfrissebb vétel */
+typedef struct {
+    RbnSpot s[RBN_MAX];
+    int     n;
+    RbnNode node[RBN_NODES_MAX];
+    int     nnodes;
+} RbnStore;
+
+/* A vevőlista (detail_json.php). Visszatérés: felvett vevők száma; 0 esetén
+ * a régi lista marad. */
+int  rbn_load_nodes(RbnStore *st, const char *json);
+const RbnNode *rbn_node(const RbnStore *st, const char *spotter);  /* NULL = ismeretlen */
+void rbn_add(RbnStore *st, const RbnSpot *s);
+void rbn_expire(RbnStore *st, time_t now);
+
 #endif

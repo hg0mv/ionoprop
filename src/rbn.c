@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../third_party/cJSON.h"
+#include "geo.h"
 #include "pskr.h"
 #include "rbn.h"
 
@@ -59,4 +61,64 @@ int rbn_call_match(const char *dx, const char *mine)
     for (size_t i = 0; i < a; i++)
         if (toupper((unsigned char)x[i]) != toupper((unsigned char)y[i])) return 0;
     return 1;
+}
+
+/* ---------- vevőlista és tároló ---------- */
+
+int rbn_load_nodes(RbnStore *st, const char *json)
+{
+    cJSON *r = json ? cJSON_Parse(json) : NULL;
+    static RbnNode tmp[RBN_NODES_MAX];
+    int n = 0;
+    const cJSON *it;
+    cJSON_ArrayForEach(it, r) {
+        const cJSON *call = cJSON_GetObjectItemCaseSensitive(it, "call");
+        const cJSON *grid = cJSON_GetObjectItemCaseSensitive(it, "grid");
+        if (n >= RBN_NODES_MAX || !cJSON_IsString(call) || !cJSON_IsString(grid)) continue;
+        if (locator_to_latlon(grid->valuestring, &tmp[n].lat, &tmp[n].lon) != 0) continue;
+        snprintf(tmp[n].call, sizeof tmp[n].call, "%.15s", call->valuestring);
+        n++;
+    }
+    cJSON_Delete(r);
+    if (n > 0) {
+        memcpy(st->node, tmp, sizeof *tmp * (size_t)n);
+        st->nnodes = n;
+    }
+    return n;
+}
+
+static const RbnNode *find_node(const RbnStore *st, const char *call)
+{
+    for (int i = 0; i < st->nnodes; i++)
+        if (!strcmp(st->node[i].call, call)) return &st->node[i];
+    return NULL;
+}
+
+const RbnNode *rbn_node(const RbnStore *st, const char *spotter)
+{
+    const RbnNode *nd = find_node(st, spotter);
+    const char *dash = strrchr(spotter, '-');
+    if (nd || !dash) return nd;
+    char base[16];
+    snprintf(base, sizeof base, "%.*s", (int)(dash - spotter), spotter);
+    return find_node(st, base);
+}
+
+void rbn_add(RbnStore *st, const RbnSpot *s)
+{
+    int at = -1, oldest = 0;
+    for (int i = 0; i < st->n && at < 0; i++) {
+        if (st->s[i].band == s->band && !strcmp(st->s[i].spotter, s->spotter)) at = i;
+        if (st->s[i].t < st->s[oldest].t) oldest = i;
+    }
+    if (at < 0) at = st->n < RBN_MAX ? st->n++ : oldest;
+    st->s[at] = *s;
+}
+
+void rbn_expire(RbnStore *st, time_t now)
+{
+    int k = 0;
+    for (int i = 0; i < st->n; i++)
+        if (now - st->s[i].t <= RBN_KEEP) st->s[k++] = st->s[i];
+    st->n = k;
 }

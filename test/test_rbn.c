@@ -35,10 +35,38 @@ static void test_match(void)
     CHECK(!rbn_call_match("HA5XX", ""));
 }
 
+static void test_store(void)
+{
+    static RbnStore st;
+    CHECK(rbn_load_nodes(&st, "[{\"call\":\"DK9IP\",\"grid\":\"JN48EE\"},{\"call\":\"BAD\",\"grid\":\"\"}]") == 1);
+    CHECK(rbn_node(&st, "DK9IP") && !rbn_node(&st, "BAD") && !rbn_node(&st, "N0NE"));
+    CHECK(rbn_node(&st, "DK9IP-2") == rbn_node(&st, "DK9IP"));
+    CHECK(rbn_load_nodes(&st, "<html>") == 0 && st.nnodes == 1);
+    CHECK(rbn_load_nodes(&st, NULL) == 0 && st.nnodes == 1);
+
+    RbnSpot a = { .t = 100, .band = B20, .snr = 5, .spotter = "DK9IP" }, b = a;
+    b.t = 200; b.snr = 9;
+    rbn_add(&st, &a); rbn_add(&st, &b);
+    CHECK(st.n == 1 && st.s[0].snr == 9);
+    b.band = B40; rbn_add(&st, &b);
+    CHECK(st.n == 2);
+    rbn_expire(&st, 200 + RBN_KEEP + 1);
+    CHECK(st.n == 0);
+
+    /* tele tár: a legrégebbi bejegyzés helyére kerül az új */
+    for (int i = 0; i <= RBN_MAX; i++) {
+        RbnSpot s = { .t = 1000 + i, .band = B20 };
+        snprintf(s.spotter, sizeof s.spotter, "N%d", i);
+        rbn_add(&st, &s);
+    }
+    CHECK(st.n == RBN_MAX && !strcmp(st.s[0].spotter, "N512"));
+}
+
 int main(void)
 {
     test_parse();
     test_match();
+    test_store();
     if (fails) { printf("test_rbn: %d hiba\n", fails); return 1; }
     printf("test_rbn: minden rendben\n");
     return 0;
