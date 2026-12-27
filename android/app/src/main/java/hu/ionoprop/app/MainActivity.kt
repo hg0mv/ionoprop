@@ -242,7 +242,10 @@ class MainActivity : Activity() {
             map.busy = false
             if (full || mapAlso) lastFullUpdate = System.currentTimeMillis()
             if (st != null) apply(st)
-            if (bmp != null) map.bitmap = bmp
+            if (bmp != null) {
+                map.bitmap = bmp
+                map.showRbnCredit = rbnDialog.active && hours == 0
+            }
             if (pendingUpdate) {
                 pendingUpdate = false
                 update(full = true)

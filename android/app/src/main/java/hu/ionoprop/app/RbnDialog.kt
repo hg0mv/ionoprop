@@ -38,6 +38,9 @@ class RbnDialog(
         }
     }
 
+    /** él-e a kapcsolat (ekkor vannak a térképen RBN-vonalak) */
+    val active get() = client != null
+
     fun open(call: String) {
         if (dialog != null) return
         engine.post {
@@ -111,11 +114,15 @@ class RbnDialog(
 
     private fun showState() {
         status?.text = when (state) {
-            RbnClient.State.CONNECTING -> L.t("RBN: kapcsolódás…", "RBN: connecting…")
+            RbnClient.State.CONNECTING -> L.t("Reverse Beacon Network: kapcsolódás…", "Reverse Beacon Network: connecting…")
             RbnClient.State.LIVE -> (client?.received ?: 0).let { n ->
-                L.t("RBN: kapcsolódva – $n vétel érkezett (mindenkié)", "RBN: connected – $n spots received (all calls)")
+                L.t("Reverse Beacon Network: kapcsolódva – $n vétel érkezett (mindenkié)",
+                    "Reverse Beacon Network: connected – $n spots received (all calls)")
             }
-            RbnClient.State.ERROR -> L.t("RBN: nincs kapcsolat – 30 s múlva újra", "RBN: no connection – retrying in 30 s")
+            RbnClient.State.ERROR -> ((client?.retryInMs ?: 30_000) / 1000).let { s ->
+                L.t("Reverse Beacon Network: nincs kapcsolat – $s s múlva újra",
+                    "Reverse Beacon Network: no connection – retrying in $s s")
+            }
         }
     }
 

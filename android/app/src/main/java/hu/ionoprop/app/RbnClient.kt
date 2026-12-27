@@ -6,8 +6,9 @@ import java.net.Socket
 /**
  * A Reverse Beacon Network telnet-folyama saját szálon. Csak a saját
  * alaphívójelet tartalmazó sorok mennek tovább (a pontos egyezést a C-mag
- * nézi). Hiba vagy hosszú csend után újracsatlakozik. A visszahívások a
- * saját szálon jönnek.
+ * nézi). Hiba vagy hosszú csend után újracsatlakozik; amíg nem jön adat, az
+ * RBN kérésére minden próba előtt kétszer annyit vár. A visszahívások a saját
+ * szálon jönnek.
  */
 class RbnClient(
     private val call: String,
@@ -16,13 +17,19 @@ class RbnClient(
     private val host: String = "telnet.reversebeacon.net",
     private val port: Int = 7000,
     private val silenceMs: Int = 120_000,
-    private val retryMs: Long = 30_000
+    private val retryMs: Long = 30_000,
+    private val maxRetryMs: Long = 600_000
 ) {
     enum class State { CONNECTING, LIVE, ERROR }
 
     /** a megnyitás óta kapott "DX de" sorok (bármely hívójelé): látszik, hogy jön-e adat */
     @Volatile var received = 0
         private set
+
+    /** ennyit vár az újrapróbálás előtt (az ERROR állapothoz) */
+    @Volatile var retryInMs = retryMs
+        private set
+    private var nextRetryMs = retryMs
 
     @Volatile private var stopped = false
     @Volatile private var socket: Socket? = null
@@ -55,9 +62,11 @@ class RbnClient(
                 close(s)
             }
             if (stopped) break
+            retryInMs = nextRetryMs
+            nextRetryMs = minOf(nextRetryMs * 2, maxRetryMs)
             state(State.ERROR)
             try {
-                Thread.sleep(retryMs)
+                Thread.sleep(retryInMs)
             } catch (e: InterruptedException) {
                 break
             }
@@ -84,6 +93,7 @@ class RbnClient(
                     loggedIn = true
                 } else if (loggedIn && line.startsWith("DX de ")) {
                     received++
+                    nextRetryMs = retryMs   // jön adat: a kapcsolat jó
                     if (line.contains(base, ignoreCase = true) && !stopped) onLine(line.toString())
                 }
                 line.setLength(0)

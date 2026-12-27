@@ -28,6 +28,8 @@ class MapPanel(context: Context, private val onTap: (bmpW: Int, bmpH: Int, x: In
         set(v) { field = v; invalidate() }
     var showSpotsLegend = false
         set(v) { field = v; invalidate() }
+    var showRbnCredit = false
+        set(v) { field = v; invalidate() }
     var busy = false
         set(v) { field = v; invalidate() }
 
@@ -69,6 +71,14 @@ class MapPanel(context: Context, private val onTap: (bmpW: Int, bmpH: Int, x: In
             canvas.drawText(L.t("Térkép számolása…", "Computing map…"), context.dp(16f), height / 2f, text)
         }
         drawLegend(canvas)
+        if (showRbnCredit) {
+            // jobbra fent, a "számolás…" felirat alatt
+            val s = "Reverse Beacon Network"
+            val w = text.measureText(s)
+            fill.color = 0x99000000.toInt()
+            canvas.drawRect(width - w - context.dp(16f), context.dp(22f), width.toFloat(), context.dp(44f), fill)
+            canvas.drawText(s, width - w - context.dp(8f), context.dp(37f), text)
+        }
         if (busy) {
             val s = L.t("számolás…", "computing…")
             val w = text.measureText(s)
