@@ -400,6 +400,8 @@ Natural Earth térképadatok (közkincs).
 
 ## Változások
 
+- **1.2.1 (Android):** a „Ki hall engem?” javításai: előtagos és toldalékos
+  hívójelek (PJ2/…, …/VK9X), csonka sorok, a vevőlista kezelése.
 - **1.2 (Android):** „Ki hall engem?”: CW-ben CQ-zva látod, mely Reverse Beacon
   Network vevők hallanak, milyen erősen, és mit jósolt arra az útra a program;
   vonalak a térképen.

@@ -393,6 +393,8 @@ PSK Reporter check (see above).
 
 ## Changes
 
+- **1.2.1 (Android):** fixes for “Who hears me?”: prefixed and suffixed
+  callsigns (PJ2/…, …/VK9X), truncated lines, handling of the receiver list.
 - **1.2 (Android):** “Who hears me?”: call CQ on CW and see which Reverse Beacon
   Network receivers hear you, how strongly, and what the model predicted for that
   path; lines on the map.
