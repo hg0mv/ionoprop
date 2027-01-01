@@ -57,6 +57,8 @@ static void test_match(void)
     CHECK(rbn_call_match("HA5XX/M", "HA5XX/P"));
     CHECK(rbn_call_match("HA/OE1ABC/P", "HA/OE1ABC"));
     CHECK(rbn_call_match("HA5XX/QRP", "HA5XX/MM"));
+    CHECK(rbn_call_match("HA/OE1ABC/LH", "HA/OE1ABC"));
+    CHECK(rbn_call_match("HA/OE1ABC/QRPP", "HA/OE1ABC"));
     CHECK(!rbn_call_match("HA5XXA", "HA5XX"));
     CHECK(!rbn_call_match("HA5XX", ""));
 }

@@ -51,11 +51,15 @@ int rbn_parse(const char *line, time_t now, RbnSpot *s)
     return 0;
 }
 
-/* üzemmód-toldalék ("/P", "/M", "/5", "/MM", "/AM", "/QRP"), nem hívójel */
+/* üzemmód-toldalék ("/P", "/M", "/5", "/MM", "/AM", "/LH", "/QRP", "/QRPP"),
+ * nem hívójel */
 static int modifier(const char *p, size_t n)
 {
-    return n == 1 || (n == 2 && (!strncasecmp(p, "MM", 2) || !strncasecmp(p, "AM", 2))) ||
-           (n == 3 && !strncasecmp(p, "QRP", 3));
+    static const char *const LIST[] = { "MM", "AM", "LH", "QRP", "QRPP" };
+    if (n == 1) return 1;
+    for (size_t i = 0; i < sizeof LIST / sizeof *LIST; i++)
+        if (n == strlen(LIST[i]) && !strncasecmp(p, LIST[i], n)) return 1;
+    return 0;
 }
 
 /* a hívójel toldalékok nélkül */

@@ -36,7 +36,7 @@ class RbnClient(
     // csak előszűrő (a pontos egyezést a C-mag nézi): a hívójel bármelyik része,
     // az üzemmód-toldalékok (rbn.c, modifier) nélkül
     private val parts = call.split('/').filterNot {
-        it.length <= 1 || it.uppercase() in setOf("MM", "AM", "QRP")
+        it.length <= 1 || it.uppercase() in setOf("MM", "AM", "LH", "QRP", "QRPP")
     }
     private val thread = Thread({ loop() }, "rbn").apply { isDaemon = true }
 
