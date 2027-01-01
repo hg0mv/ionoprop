@@ -133,10 +133,11 @@ class Engine(context: Context) {
     fun rbnLoadNodes() {
         if (h == 0L) return
         val errBefore = fetcher.lastError
-        // az ellenőrzés be is tölti a listát; hibás listánál (0 vevő) a régi marad
-        fetcher.get(Fetcher.URL_RBN_NODES, "rbn_nodes.json", Fetcher.CACHE_RBN_NODES, false) {
+        val nodes = fetcher.get(Fetcher.URL_RBN_NODES, "rbn_nodes.json", Fetcher.CACHE_RBN_NODES, false) {
             Native.nRbnLoadNodes(h, it) > 0
         }
+        // a régi (elavult) lista is kell, ha nincs új; hibásnál (0 vevő) nem változik semmi
+        if (nodes != null) Native.nRbnLoadNodes(h, nodes)
         fetcher.lastError = errBefore
     }
 

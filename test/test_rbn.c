@@ -47,6 +47,16 @@ static void test_match(void)
     CHECK(rbn_call_match("VP2E/K1A", "K1A"));
     CHECK(rbn_call_match("W1A/VE3", "W1A"));
     CHECK(!rbn_call_match("PJ2/K1B", "PJ2/W1A"));
+    /* a toldalék maga is hívójelnek látszhat */
+    CHECK(rbn_call_match("DL1ABC/VK9X", "DL1ABC"));
+    CHECK(rbn_call_match("HA5XX/VP2E", "HA5XX"));
+    CHECK(rbn_call_match("VP2E/HG200", "HG200"));
+    CHECK(rbn_call_match("K1A", "VP2E/K1A"));
+    CHECK(!rbn_call_match("G3XYZ/VK9X", "DL1ABC/VK9X"));
+    CHECK(!rbn_call_match("VP2E/K1B", "VP2E/K1A"));
+    CHECK(rbn_call_match("HA5XX/M", "HA5XX/P"));
+    CHECK(rbn_call_match("HA/OE1ABC/P", "HA/OE1ABC"));
+    CHECK(rbn_call_match("HA5XX/QRP", "HA5XX/MM"));
     CHECK(!rbn_call_match("HA5XXA", "HA5XX"));
     CHECK(!rbn_call_match("HA5XX", ""));
 }

@@ -28,6 +28,10 @@ class Fetcher(private val dir: File) {
         if (force && maxAgeSec > FORCE_MIN_AGE && ageSec in 0 until FORCE_MIN_AGE) return readOrNull(f)
         // nemrég nem sikerült: egyre hosszabb szünet (1, 2, 4, 8, 15 perc)
         val now = System.currentTimeMillis()
+        // hibás válasz jött: a következő próba csak a szokásos idő múlva (az app
+        // újraindítása után is), hogy a szervert ne kérdezzük sűrűbben
+        val bad = File(dir, "$name.bad")
+        if (bad.exists() && now - bad.lastModified() in 0 until maxAgeSec * 1000) return readOrNull(f)
         synchronized(backoff) {
             val b = backoff[name]
             if (b != null && now < b.second) return readOrNull(f)
@@ -44,7 +48,12 @@ class Fetcher(private val dir: File) {
                 if (code != 200) throw RuntimeException("HTTP $code")
                 val bytes = conn.inputStream.use { it.readBytes() }
                 if (bytes.isEmpty()) throw RuntimeException(L.t("üres válasz", "empty response"))
-                if (!valid(bytes)) throw RuntimeException(L.t("hibás válasz", "invalid response"))
+                if (!valid(bytes)) {
+                    bad.writeText("")
+                    lastError = "$name: " + L.t("hibás válasz", "invalid response")
+                    return readOrNull(f)
+                }
+                bad.delete()
                 val tmp = File(dir, "$name.part")
                 tmp.writeBytes(bytes)
                 if (!tmp.renameTo(f)) {

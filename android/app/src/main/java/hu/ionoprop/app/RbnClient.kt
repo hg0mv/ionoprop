@@ -5,7 +5,7 @@ import java.net.Socket
 
 /**
  * A Reverse Beacon Network telnet-folyama saját szálon. Csak a saját
- * alaphívójelet tartalmazó sorok mennek tovább (a pontos egyezést a C-mag
+ * hívójel valamelyik részét tartalmazó sorok mennek tovább (a pontos egyezést a C-mag
  * nézi). Hiba vagy hosszú csend után újracsatlakozik; amíg nem jön adat, az
  * RBN kérésére minden próba előtt kétszer annyit vár. A visszahívások a saját
  * szálon jönnek.
@@ -33,10 +33,10 @@ class RbnClient(
 
     @Volatile private var stopped = false
     @Volatile private var socket: Socket? = null
-    // ugyanaz a választás, mint a C-magban (rbn.c, base_call): "PJ2/W1A" -> "W1A"
-    private val base = call.split('/').let { parts ->
-        parts.lastOrNull { p -> p.any { it.isDigit() } && p.last().isLetter() }
-            ?: parts.maxByOrNull { it.length } ?: call
+    // csak előszűrő (a pontos egyezést a C-mag nézi): a hívójel bármelyik része,
+    // az üzemmód-toldalékok (rbn.c, modifier) nélkül
+    private val parts = call.split('/').filterNot {
+        it.length <= 1 || it.uppercase() in setOf("MM", "AM", "QRP")
     }
     private val thread = Thread({ loop() }, "rbn").apply { isDaemon = true }
 
@@ -98,7 +98,7 @@ class RbnClient(
                 } else if (loggedIn && line.startsWith("DX de ")) {
                     received++
                     nextRetryMs = retryMs   // jön adat: a kapcsolat jó
-                    if (line.contains(base, ignoreCase = true) && !stopped) onLine(line.toString())
+                    if (!stopped && parts.any { line.contains(it, ignoreCase = true) }) onLine(line.toString())
                 }
                 line.setLength(0)
             }

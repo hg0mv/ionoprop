@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "../third_party/cJSON.h"
 #include "geo.h"
@@ -50,42 +51,54 @@ int rbn_parse(const char *line, time_t now, RbnSpot *s)
     return 0;
 }
 
-/* hívójelre hasonlít: van benne számjegy és betűre végződik (a "PJ2" előtag nem) */
-static int like_call(const char *p, size_t n)
+/* üzemmód-toldalék ("/P", "/M", "/5", "/MM", "/AM", "/QRP"), nem hívójel */
+static int modifier(const char *p, size_t n)
 {
-    if (!n || !isalpha((unsigned char)p[n - 1])) return 0;
-    for (size_t i = 0; i < n; i++)
-        if (isdigit((unsigned char)p[i])) return 1;
-    return 0;
+    return n == 1 || (n == 2 && (!strncasecmp(p, "MM", 2) || !strncasecmp(p, "AM", 2))) ||
+           (n == 3 && !strncasecmp(p, "QRP", 3));
 }
 
-/* a '/'-rel határolt részek közül a hívójel: az utolsó hívójelre hasonló (az
- * előtag elöl áll); ha egy sem ilyen, a leghosszabb */
-static const char *base_call(const char *call, size_t *len)
+/* a hívójel toldalékok nélkül */
+static void strip_call(const char *call, char *out, size_t size)
 {
-    const char *best = call;
-    int best_like = 0;
-    *len = 0;
+    size_t k = 0;
     for (const char *p = call; ; ) {
         size_t n = strcspn(p, "/");
-        int like = like_call(p, n);
-        if (like || (!best_like && n > *len)) {
-            best = p; *len = n; best_like |= like;
+        if (n && !modifier(p, n) && k + n + 2 <= size) {
+            if (k) out[k++] = '/';
+            memcpy(out + k, p, n);
+            k += n;
         }
-        if (!p[n]) return best;
+        if (!p[n]) break;
+        p += n + 1;
+    }
+    out[k] = '\0';
+}
+
+/* 1 = a sima hívójel a perjeles egyik része */
+static int has_part(const char *call, const char *part)
+{
+    size_t len = strlen(part);
+    for (const char *p = call; ; ) {
+        size_t n = strcspn(p, "/");
+        if (n == len && !strncasecmp(p, part, n)) return 1;
+        if (!p[n]) return 0;
         p += n + 1;
     }
 }
 
+/* Nem találgatja, melyik rész a hívójel: ha az egyik oldal sima hívójel, az a
+ * másik valamelyik része; ha mindkettő perjeles, teljesen egyezniük kell. */
 int rbn_call_match(const char *dx, const char *mine)
 {
     if (!dx || !mine) return 0;
-    size_t a, b;
-    const char *x = base_call(dx, &a), *y = base_call(mine, &b);
-    if (!a || a != b) return 0;
-    for (size_t i = 0; i < a; i++)
-        if (toupper((unsigned char)x[i]) != toupper((unsigned char)y[i])) return 0;
-    return 1;
+    char x[32], y[32];
+    strip_call(dx, x, sizeof x);
+    strip_call(mine, y, sizeof y);
+    if (!x[0] || !y[0]) return 0;
+    if (!strchr(x, '/')) return has_part(y, x);
+    if (!strchr(y, '/')) return has_part(x, y);
+    return !strcasecmp(x, y);
 }
 
 /* ---------- vevőlista és tároló ---------- */
