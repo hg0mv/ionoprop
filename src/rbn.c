@@ -11,6 +11,17 @@
 #include "pskr.h"
 #include "rbn.h"
 
+/* a teljes sor időponttal ("1432Z") végződik; enélkül félbemaradt */
+static int complete(const char *line)
+{
+    size_t n = strlen(line);
+    while (n > 0 && isspace((unsigned char)line[n - 1])) n--;
+    if (n < 5 || line[n - 1] != 'Z') return 0;
+    for (size_t i = n - 5; i < n - 1; i++)
+        if (!isdigit((unsigned char)line[i])) return 0;
+    return 1;
+}
+
 /* "DX de DK9IP-#:    14025.5  HA5XX  CW  18 dB  25 WPM  CQ  1432Z" */
 int rbn_parse(const char *line, time_t now, RbnSpot *s)
 {
@@ -19,7 +30,7 @@ int rbn_parse(const char *line, time_t now, RbnSpot *s)
     int snr, speed, n;
 
     memset(s, 0, sizeof *s);
-    if (!line || strncmp(line, "DX de ", 6) != 0) return -1;
+    if (!line || strncmp(line, "DX de ", 6) != 0 || !complete(line)) return -1;
     n = sscanf(line + 6, " %23[^: ]: %lf %23s %7s %d dB %d %7s",
                spotter, &khz, dx, mode, &snr, &speed, unit);
     if (n < 5) return -1;
@@ -39,14 +50,28 @@ int rbn_parse(const char *line, time_t now, RbnSpot *s)
     return 0;
 }
 
-/* a hívójel leghosszabb, '/'-rel határolt része */
+/* hívójelre hasonlít: van benne számjegy és betűre végződik (a "PJ2" előtag nem) */
+static int like_call(const char *p, size_t n)
+{
+    if (!n || !isalpha((unsigned char)p[n - 1])) return 0;
+    for (size_t i = 0; i < n; i++)
+        if (isdigit((unsigned char)p[i])) return 1;
+    return 0;
+}
+
+/* a '/'-rel határolt részek közül a hívójel: az utolsó hívójelre hasonló (az
+ * előtag elöl áll); ha egy sem ilyen, a leghosszabb */
 static const char *base_call(const char *call, size_t *len)
 {
     const char *best = call;
+    int best_like = 0;
     *len = 0;
     for (const char *p = call; ; ) {
         size_t n = strcspn(p, "/");
-        if (n > *len) { *len = n; best = p; }
+        int like = like_call(p, n);
+        if (like || (!best_like && n > *len)) {
+            best = p; *len = n; best_like |= like;
+        }
         if (!p[n]) return best;
         p += n + 1;
     }

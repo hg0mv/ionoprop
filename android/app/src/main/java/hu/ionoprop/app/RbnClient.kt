@@ -33,7 +33,11 @@ class RbnClient(
 
     @Volatile private var stopped = false
     @Volatile private var socket: Socket? = null
-    private val base = call.split('/').maxByOrNull { it.length } ?: call
+    // ugyanaz a választás, mint a C-magban (rbn.c, base_call): "PJ2/W1A" -> "W1A"
+    private val base = call.split('/').let { parts ->
+        parts.lastOrNull { p -> p.any { it.isDigit() } && p.last().isLetter() }
+            ?: parts.maxByOrNull { it.length } ?: call
+    }
     private val thread = Thread({ loop() }, "rbn").apply { isDaemon = true }
 
     fun start() = thread.start()

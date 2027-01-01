@@ -28,6 +28,11 @@ static void test_parse(void)
     CHECK(rbn_parse("Please enter your call:", 1000, &s) == -1);
     CHECK(rbn_parse("", 1000, &s) == -1);
     CHECK(rbn_parse("DX de DK9IP-#:    14025.5", 1000, &s) == -1);
+    /* csonka sor: a végén nincs ott az időpont */
+    CHECK(rbn_parse("DX de DK9IP-#:  14025.5  HA5XX  CW  1", 1000, &s) == -1);
+    CHECK(rbn_parse("DX de DK9IP-#:  14025.5  HA5XX  CW  18 dB", 1000, &s) == -1);
+    CHECK(rbn_parse("DX de DK9IP-#:  14025.5  HA5XX  CW  18 dB  25 WPM  CQ  14", 1000, &s) == -1);
+    CHECK(rbn_parse("DX de DK9IP-#:  14025.5  HA5XX  CW  18 dB  25 WPM  CQ  1432Z\r", 1000, &s) == 0);
 }
 
 static void test_match(void)
@@ -36,6 +41,12 @@ static void test_match(void)
     CHECK(rbn_call_match("HA5XX/P", "HA5XX"));
     CHECK(rbn_call_match("HA/OE1ABC", "OE1ABC"));
     CHECK(rbn_call_match("HA5XX", "HA5XX/M"));
+    /* az előtag ugyanolyan hosszú vagy hosszabb, mint a hívójel */
+    CHECK(rbn_call_match("PJ2/W1A", "W1A"));
+    CHECK(rbn_call_match("W1A", "PJ2/W1A"));
+    CHECK(rbn_call_match("VP2E/K1A", "K1A"));
+    CHECK(rbn_call_match("W1A/VE3", "W1A"));
+    CHECK(!rbn_call_match("PJ2/K1B", "PJ2/W1A"));
     CHECK(!rbn_call_match("HA5XXA", "HA5XX"));
     CHECK(!rbn_call_match("HA5XX", ""));
 }

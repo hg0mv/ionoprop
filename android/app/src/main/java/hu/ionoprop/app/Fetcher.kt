@@ -16,10 +16,14 @@ class Fetcher(private val dir: File) {
         dir.mkdirs()
     }
 
-    fun get(url: String, name: String, maxAgeSec: Long, force: Boolean): ByteArray? {
+    fun get(
+        url: String, name: String, maxAgeSec: Long, force: Boolean,
+        /** a hibás tartalom nem kerül a gyorsítótárba, és nem számít frissnek */
+        valid: (ByteArray) -> Boolean = { true }
+    ): ByteArray? {
         val f = File(dir, name)
         val ageSec = if (f.exists()) (System.currentTimeMillis() - f.lastModified()) / 1000 else -1
-        if (!force && ageSec in 0 until maxAgeSec) return readOrNull(f)
+        if (!force && ageSec in 0 until maxAgeSec) readOrNull(f)?.takeIf(valid)?.let { return it }
         // a lassan változó adatot (KC2G, 15 perc) kézi frissítéskor sem kérjük le 5 percen belül
         if (force && maxAgeSec > FORCE_MIN_AGE && ageSec in 0 until FORCE_MIN_AGE) return readOrNull(f)
         // nemrég nem sikerült: egyre hosszabb szünet (1, 2, 4, 8, 15 perc)
@@ -40,6 +44,7 @@ class Fetcher(private val dir: File) {
                 if (code != 200) throw RuntimeException("HTTP $code")
                 val bytes = conn.inputStream.use { it.readBytes() }
                 if (bytes.isEmpty()) throw RuntimeException(L.t("üres válasz", "empty response"))
+                if (!valid(bytes)) throw RuntimeException(L.t("hibás válasz", "invalid response"))
                 val tmp = File(dir, "$name.part")
                 tmp.writeBytes(bytes)
                 if (!tmp.renameTo(f)) {
