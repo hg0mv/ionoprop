@@ -21,6 +21,10 @@ static void test_parse(void)
     CHECK(s.khz == 14025.5 && s.band == B20 && s.snr == 18 && s.speed == 25 && s.t == 1000);
     CHECK(rbn_parse("DX de KM3T-2-#:  7040.1  HA5XX  RTTY  9 dB  45 BPS  CQ  0001Z", 1000, &s) == 0);
     CHECK(!strcmp(s.spotter, "KM3T-2") && s.band == B40);
+    /* valódi sor a telnet.reversebeacon.net:7000-ről (2027-01-01) */
+    CHECK(rbn_parse("DX de HA1VHF-#:  7017.00  II4ARTI        CW    11 dB  28 WPM  CQ      1841Z", 1000, &s) == 0);
+    CHECK(!strcmp(s.spotter, "HA1VHF") && !strcmp(s.dx, "II4ARTI") && !strcmp(s.mode, "CW"));
+    CHECK(s.khz == 7017.0 && s.band == B40 && s.snr == 11 && s.speed == 28);
     CHECK(rbn_parse("Please enter your call:", 1000, &s) == -1);
     CHECK(rbn_parse("", 1000, &s) == -1);
     CHECK(rbn_parse("DX de DK9IP-#:    14025.5", 1000, &s) == -1);
